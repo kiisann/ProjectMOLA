@@ -14,6 +14,15 @@ abstract final class ApiConfig {
     defaultValue: 'moL@-2026',
   );
 
+  /// Alamat publik file yang disimpan server. API hanya mengirim path relatif
+  /// seperti `avatars/budi.jpg`, sedangkan filenya ada di `/storage/...`.
+  static String storageUrl(String path) {
+    if (path.startsWith('http://') || path.startsWith('https://')) return path;
+    final origin = Uri.parse(baseUrl).replace(path: '').toString();
+    final cleanPath = path.startsWith('/') ? path.substring(1) : path;
+    return '$origin/storage/$cleanPath';
+  }
+
   static const Duration connectTimeout = Duration(seconds: 15);
   static const Duration sendTimeout = Duration(seconds: 30);
   static const Duration receiveTimeout = Duration(seconds: 30);

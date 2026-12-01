@@ -6,9 +6,10 @@ import '../../core/utils/formatters.dart';
 import '../../models/product.dart';
 import '../../repositories/catalog_repository.dart';
 import '../../viewmodels/product_detail_view_model.dart';
+import '../widgets/message_banner.dart';
 import '../widgets/product_image.dart';
 
-/// Membuka modal bottom sheet detail produk bergaya MolaMart.
+/// Membuka modal bottom sheet detail produk.
 Future<void> showProductDetailSheet(BuildContext context, Product product) {
   return showModalBottomSheet<void>(
     context: context,
@@ -43,28 +44,37 @@ class _ProductDetailSheet extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          Container(
+            margin: const EdgeInsets.only(top: 10),
+            width: 40,
+            height: 4,
+            decoration: BoxDecoration(
+              color: AppColors.border,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 12, 10),
+            padding: const EdgeInsets.fromLTRB(20, 8, 12, 4),
             child: Row(
               children: [
                 Expanded(
                   child: Text(
                     'Detail Produk',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                    ),
+                    style: theme.textTheme.titleMedium,
                   ),
                 ),
-                IconButton(
+                IconButton.filledTonal(
                   tooltip: 'Tutup',
-                  icon: const Icon(Icons.close, color: AppColors.textSecondary),
+                  style: IconButton.styleFrom(
+                    backgroundColor: AppColors.surfaceMuted,
+                    foregroundColor: AppColors.textSecondary,
+                  ),
+                  icon: const Icon(Icons.close_rounded, size: 20),
                   onPressed: () => Navigator.of(context).pop(),
                 ),
               ],
             ),
           ),
-          const Divider(),
           if (product == null)
             const Padding(
               padding: EdgeInsets.all(48),
@@ -73,7 +83,7 @@ class _ProductDetailSheet extends StatelessWidget {
           else
             Flexible(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -85,97 +95,104 @@ class _ProductDetailSheet extends StatelessWidget {
                     if (viewModel.errorMessage case final message?)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 12),
-                        child: Text(
-                          message,
-                          style: const TextStyle(color: AppColors.danger),
+                        child: MessageBanner(message: message),
+                      ),
+                    Container(
+                      height: 240,
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(24),
+                        gradient: const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            AppColors.primarySoft,
+                            AppColors.surfaceMuted,
+                          ],
                         ),
                       ),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(16),
-                      child: Container(
-                        color: AppColors.background,
-                        height: 220,
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(16),
-                        child: ProductImage(
-                          imageUrl: product.imageUrl,
-                          iconSize: 64,
+                      child: ProductImage(
+                        imageUrl: product.imageUrl,
+                        iconSize: 64,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.primarySoft,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        [
+                          if (product.category != null) product.category!.name,
+                          if (product.sku.isNotEmpty) 'SKU ${product.sku}',
+                        ].join(' · '),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
-                    const SizedBox(height: 16),
-                    Text(
-                      [
-                        if (product.category != null) product.category!.name,
-                        if (product.sku.isNotEmpty) 'SKU ${product.sku}',
-                      ].join(' · '),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: AppColors.textSecondary,
-                        fontFamily: 'monospace',
-                      ),
-                    ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 10),
                     Text(
                       product.name,
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      Formatters.rupiah(product.price),
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        color: AppColors.price,
-                        fontWeight: FontWeight.w700,
-                        fontFamily: 'monospace',
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    const Divider(),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: _SpecColumn(
-                              label: 'Stok Tersedia',
-                              value: product.isAvailable
-                                  ? '${product.stock} unit'
-                                  : 'Stok habis',
-                              valueColor: product.isAvailable
-                                  ? AppColors.textPrimary
-                                  : AppColors.danger,
-                            ),
-                          ),
-                          Expanded(
-                            child: _SpecColumn(
-                              label: 'Berat Produk',
-                              value: product.weight > 0
-                                  ? Formatters.weight(product.weight)
-                                  : '-',
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Divider(),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Deskripsi Lengkap',
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontSize: 22,
                       ),
                     ),
                     const SizedBox(height: 6),
+                    Text(
+                      Formatters.rupiah(product.price),
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        color: AppColors.price,
+                        fontSize: 24,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    Row(
+                      spacing: 12,
+                      children: [
+                        Expanded(
+                          child: _SpecColumn(
+                            icon: Icons.inventory_2_outlined,
+                            label: 'Stok Tersedia',
+                            value: product.isAvailable
+                                ? '${product.stock} unit'
+                                : 'Stok habis',
+                            valueColor: product.isAvailable
+                                ? AppColors.textPrimary
+                                : AppColors.danger,
+                          ),
+                        ),
+                        Expanded(
+                          child: _SpecColumn(
+                            icon: Icons.scale_outlined,
+                            label: 'Berat Produk',
+                            value: product.weight > 0
+                                ? Formatters.weight(product.weight)
+                                : '-',
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 22),
+                    Text(
+                      'Deskripsi Lengkap',
+                      style: theme.textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 8),
                     Text(
                       (product.description?.trim().isNotEmpty ?? false)
                           ? product.description!
                           : 'Tidak ada deskripsi produk.',
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: AppColors.textSecondary,
-                        height: 1.5,
+                        height: 1.6,
                       ),
                     ),
                   ],
@@ -184,14 +201,25 @@ class _ProductDetailSheet extends StatelessWidget {
             ),
           if (product != null)
             Container(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+              padding: EdgeInsets.fromLTRB(
+                20,
+                12,
+                20,
+                16 + MediaQuery.paddingOf(context).bottom,
+              ),
               decoration: const BoxDecoration(
                 color: AppColors.surface,
-                border: Border(top: BorderSide(color: AppColors.border)),
+                boxShadow: [
+                  BoxShadow(
+                    color: Color(0x0F0F172A),
+                    blurRadius: 16,
+                    offset: Offset(0, -4),
+                  ),
+                ],
               ),
               child: SizedBox(
                 width: double.infinity,
-                height: 48,
+                height: 54,
                 child: FilledButton.icon(
                   onPressed: product.isAvailable
                       ? () {
@@ -218,11 +246,13 @@ class _ProductDetailSheet extends StatelessWidget {
 
 class _SpecColumn extends StatelessWidget {
   const _SpecColumn({
+    required this.icon,
     required this.label,
     required this.value,
     this.valueColor,
   });
 
+  final IconData icon;
   final String label;
   final String value;
   final Color? valueColor;
@@ -230,24 +260,48 @@ class _SpecColumn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 4,
-      children: [
-        Text(
-          label,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: AppColors.textSecondary,
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        spacing: 10,
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: AppColors.primarySoft,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, size: 20, color: AppColors.primary),
           ),
-        ),
-        Text(
-          value,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            fontWeight: FontWeight.w600,
-            color: valueColor ?? AppColors.textPrimary,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 2,
+              children: [
+                Text(
+                  label,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                Text(
+                  value,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: valueColor ?? AppColors.textPrimary,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

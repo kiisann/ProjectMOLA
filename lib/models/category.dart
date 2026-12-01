@@ -38,6 +38,5 @@ class Category {
           isActive == other.isActive;
 
   @override
-  int get hashCode =>
-      Object.hash(id, name, slug, description, image, isActive);
+  int get hashCode => Object.hash(id, name, slug, description, image, isActive);
 }

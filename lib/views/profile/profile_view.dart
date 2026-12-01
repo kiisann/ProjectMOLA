@@ -1,0 +1,521 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/formatters.dart';
+import '../../models/profile.dart';
+import '../../repositories/auth_repository.dart';
+import '../../repositories/profile_repository.dart';
+import '../../viewmodels/profile_view_model.dart';
+import '../widgets/brand_backdrop.dart';
+import '../widgets/message_banner.dart';
+import '../widgets/user_avatar.dart';
+import 'edit_profile_view.dart';
+
+/// Tab Profil: data akun, data diri, foto profil, dan logout.
+class ProfileView extends StatelessWidget {
+  const ProfileView({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider(
+      create: (context) => ProfileViewModel(
+        repository: context.read<ProfileRepository>(),
+        authRepository: context.read<AuthRepository>(),
+      )..load(),
+      child: const _ProfileContent(),
+    );
+  }
+}
+
+enum _AvatarAction { camera, gallery, delete }
+
+class _ProfileContent extends StatelessWidget {
+  const _ProfileContent();
+
+  void _showMessage(BuildContext context, String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _openEdit(BuildContext context) async {
+    final viewModel = context.read<ProfileViewModel>();
+    final user = viewModel.user;
+    if (user == null) return;
+
+    final result = await Navigator.of(context).push<UserProfile>(
+      MaterialPageRoute(
+        builder: (_) => EditProfileView(
+          initial: UserProfile(user: user, profile: viewModel.profile),
+        ),
+      ),
+    );
+    if (result == null || !context.mounted) return;
+    viewModel.replace(result);
+    _showMessage(context, 'Profil berhasil diperbarui.');
+  }
+
+  Future<void> _changeAvatar(BuildContext context) async {
+    final viewModel = context.read<ProfileViewModel>();
+    final action = await showModalBottomSheet<_AvatarAction>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Ambil foto'),
+              onTap: () => Navigator.pop(context, _AvatarAction.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Pilih dari galeri'),
+              onTap: () => Navigator.pop(context, _AvatarAction.gallery),
+            ),
+            if (viewModel.profile.hasAvatar)
+              ListTile(
+                leading: const Icon(
+                  Icons.delete_outline,
+                  color: AppColors.danger,
+                ),
+                title: const Text(
+                  'Hapus foto',
+                  style: TextStyle(color: AppColors.danger),
+                ),
+                onTap: () => Navigator.pop(context, _AvatarAction.delete),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (action == null || !context.mounted) return;
+
+    switch (action) {
+      case _AvatarAction.camera:
+        await _pickAndUpload(context, ImageSource.camera);
+      case _AvatarAction.gallery:
+        await _pickAndUpload(context, ImageSource.gallery);
+      case _AvatarAction.delete:
+        await _deleteAvatar(context);
+    }
+  }
+
+  Future<void> _pickAndUpload(BuildContext context, ImageSource source) async {
+    final viewModel = context.read<ProfileViewModel>();
+    final XFile? file;
+    try {
+      // Dikecilkan dulu supaya tidak melewati batas 2 MB.
+      file = await ImagePicker().pickImage(
+        source: source,
+        maxWidth: 1024,
+        maxHeight: 1024,
+        imageQuality: 85,
+      );
+    } on PlatformException {
+      if (context.mounted) {
+        _showMessage(context, 'Tidak bisa membuka kamera atau galeri.');
+      }
+      return;
+    }
+    if (file == null) return;
+
+    final success = await viewModel.uploadAvatar(await file.readAsBytes());
+    if (!context.mounted) return;
+    _showMessage(
+      context,
+      success
+          ? 'Foto profil berhasil diperbarui.'
+          : viewModel.errorMessage ?? 'Gagal mengunggah foto.',
+    );
+  }
+
+  Future<void> _deleteAvatar(BuildContext context) async {
+    final viewModel = context.read<ProfileViewModel>();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Hapus foto profil?'),
+        content: const Text('Foto akan diganti dengan inisial nama.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+
+    final success = await viewModel.deleteAvatar();
+    if (!context.mounted) return;
+    _showMessage(
+      context,
+      success
+          ? 'Foto profil berhasil dihapus.'
+          : viewModel.errorMessage ?? 'Gagal menghapus foto.',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final viewModel = context.watch<ProfileViewModel>();
+    final user = viewModel.user;
+    final profile = viewModel.profile;
+
+    return Scaffold(
+      body: RefreshIndicator(
+        onRefresh: viewModel.load,
+        child: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            _Header(
+              name: user?.name ?? '',
+              email: user?.email ?? '',
+              avatarUrl: profile.avatarUrl,
+              isAvatarBusy: viewModel.isAvatarBusy,
+              onChangeAvatar: viewModel.hasLoaded && !viewModel.isLoading
+                  ? () => _changeAvatar(context)
+                  : null,
+              onLogout: viewModel.isLoading ? null : viewModel.logout,
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 14,
+                children: [
+                  if (!viewModel.hasLoaded)
+                    _LoadState(
+                      isLoading: viewModel.isLoading,
+                      message: viewModel.errorMessage,
+                      onRetry: viewModel.load,
+                    )
+                  else ...[
+                    _Section(
+                      title: 'Informasi Akun',
+                      icon: Icons.verified_user_outlined,
+                      rows: [
+                        (Icons.mail_outline_rounded, 'Email', user?.email),
+                        (Icons.phone_outlined, 'Nomor telepon', user?.phone),
+                      ],
+                    ),
+                    _Section(
+                      title: 'Data Diri',
+                      icon: Icons.badge_outlined,
+                      rows: [
+                        (
+                          Icons.person_outline_rounded,
+                          'Nama lengkap',
+                          profile.fullName,
+                        ),
+                        (
+                          Icons.wc_rounded,
+                          'Jenis kelamin',
+                          profile.gender?.label,
+                        ),
+                        (
+                          Icons.cake_outlined,
+                          'Tanggal lahir',
+                          profile.birthDate == null
+                              ? null
+                              : Formatters.date(profile.birthDate!),
+                        ),
+                      ],
+                    ),
+                    _Section(
+                      title: 'Alamat',
+                      icon: Icons.location_on_outlined,
+                      rows: [
+                        (Icons.home_outlined, 'Alamat', profile.address),
+                        (Icons.location_city_outlined, 'Kota', profile.city),
+                        (Icons.map_outlined, 'Provinsi', profile.province),
+                        (
+                          Icons.markunread_mailbox_outlined,
+                          'Kode pos',
+                          profile.postalCode,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    FilledButton.icon(
+                      onPressed: viewModel.isLoading
+                          ? null
+                          : () => _openEdit(context),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(54),
+                      ),
+                      icon: const Icon(Icons.edit_outlined),
+                      label: const Text('Edit Profil'),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  const _Header({
+    required this.name,
+    required this.email,
+    required this.avatarUrl,
+    required this.isAvatarBusy,
+    required this.onChangeAvatar,
+    required this.onLogout,
+  });
+
+  final String name;
+  final String email;
+  final String? avatarUrl;
+  final bool isAvatarBusy;
+  final VoidCallback? onChangeAvatar;
+  final VoidCallback? onLogout;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return BrandBackdrop(
+      bottomRadius: 36,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          MediaQuery.paddingOf(context).top + 8,
+          8,
+          28,
+        ),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Profil',
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Logout',
+                  color: Colors.white,
+                  icon: const Icon(Icons.logout_rounded),
+                  onPressed: onLogout,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Stack(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white,
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x33000000),
+                        blurRadius: 20,
+                        offset: Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: Stack(
+                    children: [
+                      UserAvatar(name: name, imageUrl: avatarUrl),
+                      if (isAvatarBusy)
+                        const Positioned.fill(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: Colors.black38,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Center(
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                Positioned(
+                  right: 0,
+                  bottom: 0,
+                  child: DecoratedBox(
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.white,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(3),
+                      child: IconButton.filled(
+                        tooltip: 'Ubah foto profil',
+                        onPressed: onChangeAvatar,
+                        iconSize: 18,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 34,
+                          height: 34,
+                        ),
+                        padding: EdgeInsets.zero,
+                        icon: const Icon(Icons.photo_camera_outlined),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Text(
+              name,
+              key: const Key('profile_header_name'),
+              style: theme.textTheme.titleLarge?.copyWith(color: Colors.white),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 4),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                email,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Memuat profil pertama kali, atau gagal memuatnya.
+class _LoadState extends StatelessWidget {
+  const _LoadState({
+    required this.isLoading,
+    required this.message,
+    required this.onRetry,
+  });
+
+  final bool isLoading;
+  final String? message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    if (isLoading || message == null) {
+      return const Padding(
+        padding: EdgeInsets.all(24),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    return Column(
+      spacing: 8,
+      children: [
+        MessageBanner(message: message!),
+        TextButton(onPressed: onRetry, child: const Text('Coba lagi')),
+      ],
+    );
+  }
+}
+
+class _Section extends StatelessWidget {
+  const _Section({required this.title, required this.icon, required this.rows});
+
+  final String title;
+  final IconData icon;
+  final List<(IconData icon, String label, String? value)> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            spacing: 8,
+            children: [
+              Icon(icon, size: 20, color: AppColors.primary),
+              Text(title, style: theme.textTheme.titleSmall),
+            ],
+          ),
+          const SizedBox(height: 6),
+          for (final (index, (rowIcon, label, value)) in rows.indexed) ...[
+            if (index > 0) const Divider(indent: 50),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Row(
+                spacing: 14,
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceMuted,
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Icon(
+                      rowIcon,
+                      size: 18,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 2,
+                      children: [
+                        Text(
+                          label,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        Text(
+                          value ?? 'Belum diisi',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: value == null
+                                ? FontWeight.w500
+                                : FontWeight.w700,
+                            color: value == null
+                                ? AppColors.textHint
+                                : AppColors.textPrimary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

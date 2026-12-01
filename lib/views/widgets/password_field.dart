@@ -42,11 +42,15 @@ class _PasswordFieldState extends State<PasswordField> {
       onFieldSubmitted: widget.onSubmitted,
       decoration: InputDecoration(
         labelText: widget.label,
-        border: const OutlineInputBorder(),
         errorMaxLines: 3,
+        prefixIcon: const Icon(Icons.lock_outline_rounded),
         suffixIcon: IconButton(
           tooltip: _isHidden ? 'Tampilkan password' : 'Sembunyikan password',
-          icon: Icon(_isHidden ? Icons.visibility : Icons.visibility_off),
+          icon: Icon(
+            _isHidden
+                ? Icons.visibility_outlined
+                : Icons.visibility_off_outlined,
+          ),
           onPressed: () => setState(() => _isHidden = !_isHidden),
         ),
       ),

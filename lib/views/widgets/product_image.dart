@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -21,7 +22,21 @@ class ProductImage extends StatelessWidget {
       return _placeholder(context);
     }
 
-    final isSvg = Uri.tryParse(url)?.path.toLowerCase().endsWith('.svg') ?? false;
+    // Khusus web: server storage tidak mengirim header CORS, sehingga
+    // SvgPicture.network dan Image.network biasa diblokir browser. Elemen
+    // <img> tidak terkena aturan itu dan bisa menampilkan SVG maupun raster.
+    // Di Android/iOS/desktop cabang ini tidak pernah dijalankan.
+    if (kIsWeb) {
+      return Image.network(
+        url,
+        fit: fit,
+        webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
+        errorBuilder: (_, _, _) => _placeholder(context),
+      );
+    }
+
+    final isSvg =
+        Uri.tryParse(url)?.path.toLowerCase().endsWith('.svg') ?? false;
     if (isSvg) {
       return SvgPicture.network(
         url,
@@ -53,14 +68,12 @@ class ProductImage extends StatelessWidget {
   }
 
   Widget _placeholder(BuildContext context) {
-    return Container(
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      child: Center(
-        child: Icon(
-          Icons.image_outlined,
-          size: iconSize,
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
+    // Transparan supaya menyatu dengan latar wadah gambar.
+    return Center(
+      child: Icon(
+        Icons.image_outlined,
+        size: iconSize,
+        color: Theme.of(context).colorScheme.outline,
       ),
     );
   }

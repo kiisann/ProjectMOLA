@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Layar pembuka Android 7 sampai 11, tampil sebelum splash Flutter.
+     Latar putih sama dengan splash Flutter (AppColors.surface) supaya
+     perpindahannya tidak berkedip.
+
+     splash_logo.png dibuat dari assets/branding/logo.png oleh
+     `dart run tool/generate_logo.dart`. Jangan diedit langsung. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@android:color/white" />
+    <item
+        android:width="96dp"
+        android:height="96dp"
+        android:drawable="@drawable/splash_logo"
+        android:gravity="center" />
+</layer-list>

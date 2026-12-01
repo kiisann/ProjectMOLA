@@ -80,7 +80,7 @@ class _SplashContentState extends State<_SplashContent> {
         onLogout: viewModel.logout,
       );
     } else {
-      status = _Checking(step: viewModel.step);
+      status = const _Checking();
     }
 
     return Scaffold(
@@ -163,26 +163,14 @@ class _Brand extends StatelessWidget {
 }
 
 class _Checking extends StatelessWidget {
-  const _Checking({required this.step});
-
-  final SplashStep step;
+  const _Checking();
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      key: const ValueKey('checking'),
-      mainAxisSize: MainAxisSize.min,
-      spacing: 16,
-      children: [
-        const SizedBox.square(
-          dimension: 28,
-          child: CircularProgressIndicator(strokeWidth: 3),
-        ),
-        Text(switch (step) {
-          SplashStep.version => 'Memeriksa versi aplikasi…',
-          SplashStep.session => 'Memeriksa sesi login…',
-        }, style: const TextStyle(color: AppColors.textSecondary)),
-      ],
+    return const SizedBox.square(
+      key: ValueKey('checking'),
+      dimension: 28,
+      child: CircularProgressIndicator(strokeWidth: 3),
     );
   }
 }

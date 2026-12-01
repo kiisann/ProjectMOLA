@@ -4,8 +4,10 @@ import 'package:provider/provider.dart';
 import '../../core/utils/validators.dart';
 import '../../repositories/auth_repository.dart';
 import '../../viewmodels/register_view_model.dart';
+import '../widgets/message_banner.dart';
 import '../widgets/password_field.dart';
 import '../widgets/submit_button.dart';
+import 'auth_layout.dart';
 
 /// Ditutup dengan membawa email yang terdaftar bila registrasi berhasil.
 class RegisterView extends StatelessWidget {
@@ -63,84 +65,70 @@ class _RegisterFormState extends State<_RegisterForm> {
   @override
   Widget build(BuildContext context) {
     final viewModel = context.watch<RegisterViewModel>();
-    final theme = Theme.of(context);
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Daftar Akun')),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: .stretch,
-                  spacing: 16,
-                  children: [
-                    if (viewModel.errorMessage != null &&
-                        !viewModel.hasFieldErrors)
-                      Text(
-                        viewModel.errorMessage!,
-                        style: TextStyle(color: theme.colorScheme.error),
-                        textAlign: .center,
-                      ),
-                    _textField(
-                      viewModel,
-                      field: 'name',
-                      label: 'Nama lengkap',
-                      controller: _name,
-                      capitalization: .words,
-                      validator: (value) => Validators.required(value, 'Nama'),
-                    ),
-                    _textField(
-                      viewModel,
-                      field: 'email',
-                      label: 'Email',
-                      controller: _email,
-                      keyboardType: .emailAddress,
-                      validator: Validators.email,
-                    ),
-                    _textField(
-                      viewModel,
-                      field: 'phone',
-                      label: 'Nomor telepon (opsional)',
-                      controller: _phone,
-                      keyboardType: .phone,
-                    ),
-                    PasswordField(
-                      key: const Key('register_password'),
-                      controller: _password,
-                      label: 'Password',
-                      validator: Validators.password,
-                      errorText: viewModel.fieldError('password'),
-                      onChanged: (_) => viewModel.clearError(),
-                      textInputAction: .next,
-                    ),
-                    PasswordField(
-                      key: const Key('register_password_confirmation'),
-                      controller: _confirmation,
-                      label: 'Ulangi password',
-                      validator: (value) => Validators.passwordConfirmation(
-                        value,
-                        _password.text,
-                      ),
-                      onChanged: (_) => viewModel.clearError(),
-                      textInputAction: .done,
-                      onSubmitted: (_) => _submit(),
-                    ),
-                    SubmitButton(
-                      label: 'Daftar',
-                      isLoading: viewModel.isLoading,
-                      onPressed: _submit,
-                    ),
-                  ],
-                ),
-              ),
-            ),
+    return Form(
+      key: _formKey,
+      child: AuthLayout(
+        showBack: true,
+        headline: 'Daftar Akun',
+        tagline: 'Gabung sekarang, belanja jadi lebih seru',
+        cardTitle: 'Buat akun baru',
+        cardSubtitle: 'Isi data di bawah ini untuk mendaftar.',
+        children: [
+          if (viewModel.errorMessage != null && !viewModel.hasFieldErrors)
+            MessageBanner(message: viewModel.errorMessage!),
+          _textField(
+            viewModel,
+            field: 'name',
+            label: 'Nama lengkap',
+            icon: Icons.person_outline_rounded,
+            controller: _name,
+            capitalization: .words,
+            validator: (value) => Validators.required(value, 'Nama'),
           ),
-        ),
+          _textField(
+            viewModel,
+            field: 'email',
+            label: 'Email',
+            icon: Icons.mail_outline_rounded,
+            controller: _email,
+            keyboardType: .emailAddress,
+            validator: Validators.email,
+          ),
+          _textField(
+            viewModel,
+            field: 'phone',
+            label: 'Nomor telepon (opsional)',
+            icon: Icons.phone_outlined,
+            controller: _phone,
+            keyboardType: .phone,
+          ),
+          PasswordField(
+            key: const Key('register_password'),
+            controller: _password,
+            label: 'Password',
+            validator: Validators.password,
+            errorText: viewModel.fieldError('password'),
+            onChanged: (_) => viewModel.clearError(),
+            textInputAction: .next,
+          ),
+          PasswordField(
+            key: const Key('register_password_confirmation'),
+            controller: _confirmation,
+            label: 'Ulangi password',
+            validator: (value) =>
+                Validators.passwordConfirmation(value, _password.text),
+            onChanged: (_) => viewModel.clearError(),
+            textInputAction: .done,
+            onSubmitted: (_) => _submit(),
+          ),
+          const SizedBox(height: 4),
+          SubmitButton(
+            label: 'Daftar',
+            isLoading: viewModel.isLoading,
+            onPressed: _submit,
+          ),
+        ],
       ),
     );
   }
@@ -149,6 +137,7 @@ class _RegisterFormState extends State<_RegisterForm> {
     RegisterViewModel viewModel, {
     required String field,
     required String label,
+    required IconData icon,
     required TextEditingController controller,
     FormFieldValidator<String>? validator,
     TextInputType? keyboardType,
@@ -166,7 +155,7 @@ class _RegisterFormState extends State<_RegisterForm> {
       onChanged: (_) => viewModel.clearError(),
       decoration: InputDecoration(
         labelText: label,
-        border: const OutlineInputBorder(),
+        prefixIcon: Icon(icon),
         errorMaxLines: 3,
       ),
     );

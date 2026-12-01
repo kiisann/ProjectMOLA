@@ -227,6 +227,7 @@ void main() {
 
     expect(find.text(AppConfig.appName), findsOneWidget);
     expect(find.text('Versi 1.0.0'), findsOneWidget);
+    expect(find.textContaining('Memeriksa'), findsNothing);
     expect(find.text('Masuk ke akunmu'), findsNothing);
 
     // Logo berada di tengah layar secara horizontal.

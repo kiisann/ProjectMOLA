@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/validators.dart';
 import '../../models/profile.dart';
 import '../../repositories/profile_repository.dart';
 import '../../viewmodels/edit_profile_view_model.dart';
+import '../widgets/message_banner.dart';
 import '../widgets/submit_button.dart';
 
 /// Form ubah profil. Ditutup dengan membawa profil terbaru bila berhasil.
@@ -105,16 +107,15 @@ class _EditProfileFormState extends State<_EditProfileForm> {
   @override
   Widget build(BuildContext context) {
     final viewModel = context.watch<EditProfileViewModel>();
-    final theme = Theme.of(context);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Edit Profil')),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
+              constraints: const BoxConstraints(maxWidth: 520),
               child: Form(
                 key: _formKey,
                 child: Column(
@@ -123,110 +124,135 @@ class _EditProfileFormState extends State<_EditProfileForm> {
                   children: [
                     if (viewModel.errorMessage != null &&
                         !viewModel.hasFieldErrors)
-                      Text(
-                        viewModel.errorMessage!,
-                        style: TextStyle(color: theme.colorScheme.error),
-                        textAlign: TextAlign.center,
-                      ),
-                    _textField(
-                      viewModel,
-                      field: 'name',
-                      label: 'Nama akun',
-                      controller: _name,
-                      capitalization: TextCapitalization.words,
-                      validator: (value) => Validators.required(value, 'Nama'),
-                    ),
-                    _textField(
-                      viewModel,
-                      field: 'phone',
-                      label: 'Nomor telepon',
-                      controller: _phone,
-                      keyboardType: TextInputType.phone,
-                    ),
-                    _textField(
-                      viewModel,
-                      field: 'full_name',
-                      label: 'Nama lengkap',
-                      controller: _fullName,
-                      capitalization: TextCapitalization.words,
-                    ),
-                    DropdownButtonFormField<Gender>(
-                      key: const Key('profile_gender'),
-                      initialValue: _gender,
-                      forceErrorText: viewModel.fieldError('gender'),
-                      decoration: const InputDecoration(
-                        labelText: 'Jenis kelamin',
-                        border: OutlineInputBorder(),
-                      ),
-                      items: [
-                        for (final gender in Gender.values)
-                          DropdownMenuItem(
-                            value: gender,
-                            child: Text(gender.label),
-                          ),
+                      MessageBanner(message: viewModel.errorMessage!),
+                    _FormSection(
+                      title: 'Akun',
+                      icon: Icons.verified_user_outlined,
+                      children: [
+                        _textField(
+                          viewModel,
+                          field: 'name',
+                          label: 'Nama akun',
+                          icon: Icons.alternate_email_rounded,
+                          controller: _name,
+                          capitalization: TextCapitalization.words,
+                          validator: (value) =>
+                              Validators.required(value, 'Nama'),
+                        ),
+                        _textField(
+                          viewModel,
+                          field: 'phone',
+                          label: 'Nomor telepon',
+                          icon: Icons.phone_outlined,
+                          controller: _phone,
+                          keyboardType: TextInputType.phone,
+                        ),
                       ],
-                      onChanged: (value) {
-                        setState(() => _gender = value);
-                        viewModel.clearError();
-                      },
                     ),
-                    InkWell(
-                      key: const Key('profile_birth_date'),
-                      onTap: _pickBirthDate,
-                      borderRadius: BorderRadius.circular(4),
-                      child: InputDecorator(
-                        decoration: InputDecoration(
-                          labelText: 'Tanggal lahir',
-                          border: const OutlineInputBorder(),
-                          errorText: viewModel.fieldError('birth_date'),
-                          suffixIcon: _birthDate == null
-                              ? const Icon(Icons.calendar_today_outlined)
-                              : IconButton(
-                                  tooltip: 'Kosongkan tanggal lahir',
-                                  icon: const Icon(Icons.close),
-                                  onPressed: () =>
-                                      setState(() => _birthDate = null),
-                                ),
+                    _FormSection(
+                      title: 'Data Diri',
+                      icon: Icons.badge_outlined,
+                      children: [
+                        _textField(
+                          viewModel,
+                          field: 'full_name',
+                          label: 'Nama lengkap',
+                          icon: Icons.person_outline_rounded,
+                          controller: _fullName,
+                          capitalization: TextCapitalization.words,
                         ),
-                        isEmpty: _birthDate == null,
-                        child: Text(
-                          _birthDate == null
-                              ? ''
-                              : Formatters.date(_birthDate!),
+                        DropdownButtonFormField<Gender>(
+                          key: const Key('profile_gender'),
+                          initialValue: _gender,
+                          forceErrorText: viewModel.fieldError('gender'),
+                          borderRadius: BorderRadius.circular(16),
+                          decoration: const InputDecoration(
+                            labelText: 'Jenis kelamin',
+                            prefixIcon: Icon(Icons.wc_rounded),
+                          ),
+                          items: [
+                            for (final gender in Gender.values)
+                              DropdownMenuItem(
+                                value: gender,
+                                child: Text(gender.label),
+                              ),
+                          ],
+                          onChanged: (value) {
+                            setState(() => _gender = value);
+                            viewModel.clearError();
+                          },
                         ),
-                      ),
+                        InkWell(
+                          key: const Key('profile_birth_date'),
+                          onTap: _pickBirthDate,
+                          borderRadius: BorderRadius.circular(14),
+                          child: InputDecorator(
+                            decoration: InputDecoration(
+                              labelText: 'Tanggal lahir',
+                              prefixIcon: const Icon(Icons.cake_outlined),
+                              errorText: viewModel.fieldError('birth_date'),
+                              suffixIcon: _birthDate == null
+                                  ? const Icon(Icons.calendar_month_outlined)
+                                  : IconButton(
+                                      tooltip: 'Kosongkan tanggal lahir',
+                                      icon: const Icon(Icons.close_rounded),
+                                      onPressed: () =>
+                                          setState(() => _birthDate = null),
+                                    ),
+                            ),
+                            isEmpty: _birthDate == null,
+                            child: Text(
+                              _birthDate == null
+                                  ? ''
+                                  : Formatters.date(_birthDate!),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    _textField(
-                      viewModel,
-                      field: 'address',
-                      label: 'Alamat',
-                      controller: _address,
-                      capitalization: TextCapitalization.sentences,
-                      maxLines: 3,
+                    _FormSection(
+                      title: 'Alamat',
+                      icon: Icons.location_on_outlined,
+                      children: [
+                        _textField(
+                          viewModel,
+                          field: 'address',
+                          label: 'Alamat',
+                          icon: Icons.home_outlined,
+                          controller: _address,
+                          capitalization: TextCapitalization.sentences,
+                          maxLines: 3,
+                        ),
+                        _textField(
+                          viewModel,
+                          field: 'city',
+                          label: 'Kota',
+                          icon: Icons.location_city_outlined,
+                          controller: _city,
+                          capitalization: TextCapitalization.words,
+                        ),
+                        _textField(
+                          viewModel,
+                          field: 'province',
+                          label: 'Provinsi',
+                          icon: Icons.map_outlined,
+                          controller: _province,
+                          capitalization: TextCapitalization.words,
+                        ),
+                        _textField(
+                          viewModel,
+                          field: 'postal_code',
+                          label: 'Kode pos',
+                          icon: Icons.markunread_mailbox_outlined,
+                          controller: _postalCode,
+                          keyboardType: TextInputType.number,
+                        ),
+                      ],
                     ),
-                    _textField(
-                      viewModel,
-                      field: 'city',
-                      label: 'Kota',
-                      controller: _city,
-                      capitalization: TextCapitalization.words,
-                    ),
-                    _textField(
-                      viewModel,
-                      field: 'province',
-                      label: 'Provinsi',
-                      controller: _province,
-                      capitalization: TextCapitalization.words,
-                    ),
-                    _textField(
-                      viewModel,
-                      field: 'postal_code',
-                      label: 'Kode pos',
-                      controller: _postalCode,
-                      keyboardType: TextInputType.number,
-                    ),
+                    const SizedBox(height: 4),
                     SubmitButton(
                       label: 'Simpan',
+                      icon: Icons.check_rounded,
                       isLoading: viewModel.isLoading,
                       onPressed: _submit,
                     ),
@@ -244,6 +270,7 @@ class _EditProfileFormState extends State<_EditProfileForm> {
     EditProfileViewModel viewModel, {
     required String field,
     required String label,
+    required IconData icon,
     required TextEditingController controller,
     FormFieldValidator<String>? validator,
     TextInputType? keyboardType,
@@ -266,8 +293,47 @@ class _EditProfileFormState extends State<_EditProfileForm> {
       onChanged: (_) => viewModel.clearError(),
       decoration: InputDecoration(
         labelText: label,
-        border: const OutlineInputBorder(),
+        prefixIcon: Icon(icon),
         errorMaxLines: 3,
+      ),
+    );
+  }
+}
+
+/// Kartu putih berjudul yang mengelompokkan beberapa isian.
+class _FormSection extends StatelessWidget {
+  const _FormSection({
+    required this.title,
+    required this.icon,
+    required this.children,
+  });
+
+  final String title;
+  final IconData icon;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 14,
+        children: [
+          Row(
+            spacing: 8,
+            children: [
+              Icon(icon, size: 20, color: AppColors.primary),
+              Text(title, style: Theme.of(context).textTheme.titleSmall),
+            ],
+          ),
+          ...children,
+        ],
       ),
     );
   }

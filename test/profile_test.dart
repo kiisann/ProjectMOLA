@@ -241,6 +241,70 @@ void main() {
     expect(find.byType(Image), findsNothing);
   });
 
+  testWidgets('avatar di katalog mengikuti foto profil dan membuka Profil', (
+    tester,
+  ) async {
+    final server = ProfileServer();
+    await tester.pumpWidget(
+      MyApp(
+        tokenStorage: FakeTokenStorage('14|abc'),
+        dio: Dio()..httpClientAdapter = server.fake,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    Finder catalogAvatarImage() => find.descendant(
+      of: find.byTooltip('Buka profil', skipOffstage: false),
+      matching: find.byType(Image, skipOffstage: false),
+    );
+    final image = tester.widget<Image>(catalogAvatarImage()).image;
+    expect(
+      (image as NetworkImage).url,
+      'https://mola.forloop.my.id/storage/avatars/budi.jpg',
+    );
+
+    // Avatar diketuk → pindah ke tab Profil.
+    await tester.tap(find.byTooltip('Buka profil'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('profile_header_name')), findsOneWidget);
+
+    // Foto dihapus di Profil → avatar katalog ikut menjadi inisial.
+    await tester.tap(find.byTooltip('Ubah foto profil'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hapus foto'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hapus'));
+    await tester.pumpAndSettle();
+    expect(catalogAvatarImage(), findsNothing);
+  });
+
+  for (final (label, size, showsGreeting) in [
+    ('HP tegak 360x640', const Size(360, 640), true),
+    ('HP miring 640x360', const Size(640, 360), false),
+  ]) {
+    testWidgets('avatar katalog terlihat di $label', (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        MyApp(
+          tokenStorage: FakeTokenStorage('14|abc'),
+          dio: Dio()..httpClientAdapter = ProfileServer().fake,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final avatar = tester.getRect(find.byTooltip('Buka profil'));
+      expect((Offset.zero & size).contains(avatar.topLeft), isTrue);
+      expect((Offset.zero & size).contains(avatar.bottomRight), isTrue);
+      expect(
+        find.text('Mau belanja apa hari ini?'),
+        showsGreeting ? findsOneWidget : findsNothing,
+      );
+    });
+  }
+
   group('unggah foto', () {
     late ProfileServer server;
     late ProfileViewModel viewModel;

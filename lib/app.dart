@@ -63,7 +63,7 @@ class MyApp extends StatelessWidget {
             return repository;
           },
         ),
-        Provider(
+        ChangeNotifierProvider(
           create: (context) => ProfileRepository(
             service: context.read<ProfileService>(),
             authRepository: context.read<AuthRepository>(),
@@ -72,6 +72,7 @@ class MyApp extends StatelessWidget {
       ],
       child: MaterialApp(
         title: AppConfig.appName,
+        debugShowCheckedModeBanner: false,
         theme: AppTheme.light,
         home: const SplashView(),
       ),

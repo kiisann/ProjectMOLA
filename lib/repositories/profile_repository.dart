@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 
 import '../core/network/api_exception.dart';
 import '../core/utils/formatters.dart';
@@ -10,11 +10,24 @@ import 'auth_repository.dart';
 
 /// Mengubah respons `ProfileService` menjadi `UserProfile`, dan menyamakan
 /// data akun di `AuthRepository` supaya nama baru langsung tampil di mana pun.
-class ProfileRepository {
+///
+/// Profil terakhir disimpan di [current] sehingga tampilan lain (misalnya
+/// avatar di header katalog) ikut berubah saat foto atau data diperbarui.
+class ProfileRepository extends ChangeNotifier {
   ProfileRepository({required this._service, required this._authRepository});
 
   final ProfileService _service;
   final AuthRepository _authRepository;
+
+  UserProfile? _current;
+
+  /// Profil terakhir milik pengguna yang sedang login, atau null bila belum
+  /// dimuat. Profil pengguna sebelumnya (setelah ganti akun) tidak dipakai.
+  UserProfile? get current {
+    final current = _current;
+    if (current == null) return null;
+    return current.user.id == _authRepository.currentUser?.id ? current : null;
+  }
 
   Future<UserProfile> fetch() async {
     final response = await _service.fetchProfile();
@@ -83,6 +96,8 @@ class ProfileRepository {
 
   UserProfile _remember(UserProfile result) {
     _authRepository.updateCurrentUser(result.user);
+    _current = result;
+    notifyListeners();
     return result;
   }
 }

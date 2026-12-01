@@ -68,14 +68,12 @@ class ProductImage extends StatelessWidget {
   }
 
   Widget _placeholder(BuildContext context) {
-    return Container(
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      child: Center(
-        child: Icon(
-          Icons.image_outlined,
-          size: iconSize,
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
+    // Transparan supaya menyatu dengan latar wadah gambar.
+    return Center(
+      child: Icon(
+        Icons.image_outlined,
+        size: iconSize,
+        color: Theme.of(context).colorScheme.outline,
       ),
     );
   }

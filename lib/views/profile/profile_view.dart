@@ -9,6 +9,8 @@ import '../../models/profile.dart';
 import '../../repositories/auth_repository.dart';
 import '../../repositories/profile_repository.dart';
 import '../../viewmodels/profile_view_model.dart';
+import '../widgets/brand_backdrop.dart';
+import '../widgets/message_banner.dart';
 import '../widgets/user_avatar.dart';
 import 'edit_profile_view.dart';
 
@@ -170,20 +172,10 @@ class _ProfileContent extends StatelessWidget {
     final profile = viewModel.profile;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Profil'),
-        actions: [
-          IconButton(
-            tooltip: 'Logout',
-            icon: const Icon(Icons.logout),
-            onPressed: viewModel.isLoading ? null : viewModel.logout,
-          ),
-        ],
-      ),
       body: RefreshIndicator(
         onRefresh: viewModel.load,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.zero,
           children: [
             _Header(
               name: user?.name ?? '',
@@ -193,55 +185,81 @@ class _ProfileContent extends StatelessWidget {
               onChangeAvatar: viewModel.hasLoaded && !viewModel.isLoading
                   ? () => _changeAvatar(context)
                   : null,
+              onLogout: viewModel.isLoading ? null : viewModel.logout,
             ),
-            const SizedBox(height: 16),
-            if (!viewModel.hasLoaded)
-              _LoadState(
-                isLoading: viewModel.isLoading,
-                message: viewModel.errorMessage,
-                onRetry: viewModel.load,
-              )
-            else ...[
-              _Section(
-                title: 'Informasi Akun',
-                rows: [('Email', user?.email), ('Nomor telepon', user?.phone)],
-              ),
-              const SizedBox(height: 12),
-              _Section(
-                title: 'Data Diri',
-                rows: [
-                  ('Nama lengkap', profile.fullName),
-                  ('Jenis kelamin', profile.gender?.label),
-                  (
-                    'Tanggal lahir',
-                    profile.birthDate == null
-                        ? null
-                        : Formatters.date(profile.birthDate!),
-                  ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 14,
+                children: [
+                  if (!viewModel.hasLoaded)
+                    _LoadState(
+                      isLoading: viewModel.isLoading,
+                      message: viewModel.errorMessage,
+                      onRetry: viewModel.load,
+                    )
+                  else ...[
+                    _Section(
+                      title: 'Informasi Akun',
+                      icon: Icons.verified_user_outlined,
+                      rows: [
+                        (Icons.mail_outline_rounded, 'Email', user?.email),
+                        (Icons.phone_outlined, 'Nomor telepon', user?.phone),
+                      ],
+                    ),
+                    _Section(
+                      title: 'Data Diri',
+                      icon: Icons.badge_outlined,
+                      rows: [
+                        (
+                          Icons.person_outline_rounded,
+                          'Nama lengkap',
+                          profile.fullName,
+                        ),
+                        (
+                          Icons.wc_rounded,
+                          'Jenis kelamin',
+                          profile.gender?.label,
+                        ),
+                        (
+                          Icons.cake_outlined,
+                          'Tanggal lahir',
+                          profile.birthDate == null
+                              ? null
+                              : Formatters.date(profile.birthDate!),
+                        ),
+                      ],
+                    ),
+                    _Section(
+                      title: 'Alamat',
+                      icon: Icons.location_on_outlined,
+                      rows: [
+                        (Icons.home_outlined, 'Alamat', profile.address),
+                        (Icons.location_city_outlined, 'Kota', profile.city),
+                        (Icons.map_outlined, 'Provinsi', profile.province),
+                        (
+                          Icons.markunread_mailbox_outlined,
+                          'Kode pos',
+                          profile.postalCode,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    FilledButton.icon(
+                      onPressed: viewModel.isLoading
+                          ? null
+                          : () => _openEdit(context),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(54),
+                      ),
+                      icon: const Icon(Icons.edit_outlined),
+                      label: const Text('Edit Profil'),
+                    ),
+                  ],
                 ],
               ),
-              const SizedBox(height: 12),
-              _Section(
-                title: 'Alamat',
-                rows: [
-                  ('Alamat', profile.address),
-                  ('Kota', profile.city),
-                  ('Provinsi', profile.province),
-                  ('Kode pos', profile.postalCode),
-                ],
-              ),
-              const SizedBox(height: 20),
-              FilledButton.icon(
-                onPressed: viewModel.isLoading
-                    ? null
-                    : () => _openEdit(context),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(48),
-                ),
-                icon: const Icon(Icons.edit_outlined),
-                label: const Text('Edit Profil'),
-              ),
-            ],
+            ),
           ],
         ),
       ),
@@ -256,6 +274,7 @@ class _Header extends StatelessWidget {
     required this.avatarUrl,
     required this.isAvatarBusy,
     required this.onChangeAvatar,
+    required this.onLogout,
   });
 
   final String name;
@@ -263,57 +282,127 @@ class _Header extends StatelessWidget {
   final String? avatarUrl;
   final bool isAvatarBusy;
   final VoidCallback? onChangeAvatar;
+  final VoidCallback? onLogout;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Column(
-      spacing: 4,
-      children: [
-        Stack(
+    return BrandBackdrop(
+      bottomRadius: 36,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          MediaQuery.paddingOf(context).top + 8,
+          8,
+          28,
+        ),
+        child: Column(
           children: [
-            UserAvatar(name: name, imageUrl: avatarUrl),
-            if (isAvatarBusy)
-              const Positioned.fill(
-                child: DecoratedBox(
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Profil',
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Logout',
+                  color: Colors.white,
+                  icon: const Icon(Icons.logout_rounded),
+                  onPressed: onLogout,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Stack(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
-                    color: Colors.black38,
                     shape: BoxShape.circle,
+                    color: Colors.white,
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x33000000),
+                        blurRadius: 20,
+                        offset: Offset(0, 8),
+                      ),
+                    ],
                   ),
-                  child: Center(
-                    child: CircularProgressIndicator(color: Colors.white),
+                  child: Stack(
+                    children: [
+                      UserAvatar(name: name, imageUrl: avatarUrl),
+                      if (isAvatarBusy)
+                        const Positioned.fill(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: Colors.black38,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Center(
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
+                Positioned(
+                  right: 0,
+                  bottom: 0,
+                  child: DecoratedBox(
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.white,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(3),
+                      child: IconButton.filled(
+                        tooltip: 'Ubah foto profil',
+                        onPressed: onChangeAvatar,
+                        iconSize: 18,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 34,
+                          height: 34,
+                        ),
+                        padding: EdgeInsets.zero,
+                        icon: const Icon(Icons.photo_camera_outlined),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Text(
+              name,
+              key: const Key('profile_header_name'),
+              style: theme.textTheme.titleLarge?.copyWith(color: Colors.white),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 4),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(20),
               ),
-            Positioned(
-              right: 0,
-              bottom: 0,
-              child: IconButton.filled(
-                tooltip: 'Ubah foto profil',
-                onPressed: onChangeAvatar,
-                iconSize: 18,
-                constraints: const BoxConstraints.tightFor(
-                  width: 34,
-                  height: 34,
+              child: Text(
+                email,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
                 ),
-                padding: EdgeInsets.zero,
-                icon: const Icon(Icons.photo_camera_outlined),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 8),
-        Text(
-          name,
-          key: const Key('profile_header_name'),
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w700,
-            color: AppColors.textPrimary,
-          ),
-          textAlign: TextAlign.center,
-        ),
-        Text(email, style: const TextStyle(color: AppColors.textSecondary)),
-      ],
+      ),
     );
   }
 }
@@ -338,73 +427,94 @@ class _LoadState extends StatelessWidget {
         child: Center(child: CircularProgressIndicator()),
       );
     }
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          spacing: 8,
-          children: [
-            Text(
-              message!,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.danger),
-            ),
-            TextButton(onPressed: onRetry, child: const Text('Coba lagi')),
-          ],
-        ),
-      ),
+    return Column(
+      spacing: 8,
+      children: [
+        MessageBanner(message: message!),
+        TextButton(onPressed: onRetry, child: const Text('Coba lagi')),
+      ],
     );
   }
 }
 
 class _Section extends StatelessWidget {
-  const _Section({required this.title, required this.rows});
+  const _Section({required this.title, required this.icon, required this.rows});
 
   final String title;
-  final List<(String label, String? value)> rows;
+  final IconData icon;
+  final List<(IconData icon, String label, String? value)> rows;
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: const TextStyle(
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            spacing: 8,
+            children: [
+              Icon(icon, size: 20, color: AppColors.primary),
+              Text(title, style: theme.textTheme.titleSmall),
+            ],
+          ),
+          const SizedBox(height: 6),
+          for (final (index, (rowIcon, label, value)) in rows.indexed) ...[
+            if (index > 0) const Divider(indent: 50),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Row(
+                spacing: 14,
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceMuted,
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Icon(
+                      rowIcon,
+                      size: 18,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 2,
+                      children: [
+                        Text(
+                          label,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        Text(
+                          value ?? 'Belum diisi',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: value == null
+                                ? FontWeight.w500
+                                : FontWeight.w700,
+                            color: value == null
+                                ? AppColors.textHint
+                                : AppColors.textPrimary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 4),
-            for (final (label, value) in rows)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      flex: 2,
-                      child: Text(
-                        label,
-                        style: const TextStyle(color: AppColors.textSecondary),
-                      ),
-                    ),
-                    Expanded(
-                      flex: 3,
-                      child: Text(
-                        value ?? '-',
-                        textAlign: TextAlign.end,
-                        style: const TextStyle(color: AppColors.textPrimary),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
           ],
-        ),
+        ],
       ),
     );
   }

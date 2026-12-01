@@ -1,31 +1,44 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/config/app_config.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/category.dart';
 import '../../models/product.dart';
+import '../../repositories/auth_repository.dart';
 import '../../repositories/catalog_repository.dart';
+import '../../repositories/profile_repository.dart';
 import '../../viewmodels/catalog_view_model.dart';
+import '../widgets/brand_backdrop.dart';
+import '../widgets/empty_state.dart';
+import '../widgets/message_banner.dart';
 import '../widgets/product_image.dart';
+import '../widgets/user_avatar.dart';
 import 'product_detail_view.dart';
 
-/// Tampilan katalog produk bergaya MolaMart: pencarian, filter kategori, dan grid.
+/// Tampilan katalog produk: pencarian, filter kategori, dan grid.
 class CatalogView extends StatelessWidget {
-  const CatalogView({super.key});
+  const CatalogView({super.key, this.onOpenProfile});
+
+  /// Dipanggil saat avatar di header diketuk, misalnya untuk membuka tab
+  /// Profil.
+  final VoidCallback? onOpenProfile;
 
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
       create: (context) =>
           CatalogViewModel(context.read<CatalogRepository>())..init(),
-      child: const _CatalogBody(),
+      child: _CatalogBody(onOpenProfile: onOpenProfile),
     );
   }
 }
 
 class _CatalogBody extends StatefulWidget {
-  const _CatalogBody();
+  const _CatalogBody({this.onOpenProfile});
+
+  final VoidCallback? onOpenProfile;
 
   @override
   State<_CatalogBody> createState() => _CatalogBodyState();
@@ -97,124 +110,153 @@ class _CatalogBodyState extends State<_CatalogBody> {
     final hasPriceFilter =
         viewModel.minPrice != null || viewModel.maxPrice != null;
     final theme = Theme.of(context);
+    final userName = context.select<AuthRepository, String?>(
+      (auth) => auth.currentUser?.name,
+    );
+    // Foto profil terbaru, ikut berubah saat foto diunggah atau dihapus.
+    final avatarUrl = context.select<ProfileRepository, String?>(
+      (profile) => profile.current?.profile.avatarUrl,
+    );
+    final avatar = _HeaderAvatar(
+      name: userName ?? '',
+      imageUrl: avatarUrl,
+      onTap: widget.onOpenProfile,
+    );
+    final canFilter = _searchController.text.trim().isNotEmpty;
+    // Layar pendek (HP miring, jendela kecil): teks sapaan disembunyikan
+    // supaya ruang untuk produk tetap lega. Avatar tetap tampil.
+    final isCompact = MediaQuery.sizeOf(context).height < 640;
 
-    return SafeArea(
-      bottom: false,
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-            child: Row(
-              spacing: 10,
+    return Column(
+      children: [
+        BrandBackdrop(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              MediaQuery.paddingOf(context).top + (isCompact ? 12 : 16),
+              20,
+              isCompact ? 14 : 22,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: TextField(
-                    key: const Key('catalog_search'),
-                    controller: _searchController,
-                    textInputAction: TextInputAction.search,
-                    onSubmitted: _submitSearch,
-                    onChanged: (_) => setState(() {}),
-                    decoration: InputDecoration(
-                      hintText: 'Cari produk di MolaMart...',
-                      hintStyle: const TextStyle(
-                        color: AppColors.textHint,
-                        fontSize: 14,
-                      ),
-                      prefixIcon: const Icon(
-                        Icons.search,
-                        color: AppColors.textSecondary,
-                      ),
-                      suffixIcon: _searchController.text.isEmpty
-                          ? null
-                          : IconButton(
-                              tooltip: 'Hapus pencarian',
-                              icon: const Icon(
-                                Icons.close,
-                                color: AppColors.textSecondary,
-                              ),
-                              onPressed: () {
-                                _searchController.clear();
-                                setState(() {});
-                                _submitSearch('');
-                              },
-                            ),
-                      filled: true,
-                      fillColor: AppColors.surfaceMuted,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 12,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                  ),
-                ),
-                SizedBox.square(
-                  dimension: 46,
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      padding: EdgeInsets.zero,
-                      backgroundColor: AppColors.surface,
-                      side: const BorderSide(color: AppColors.border),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    onPressed: _searchController.text.trim().isEmpty
-                        ? null
-                        : _openPriceFilter,
-                    child: Tooltip(
-                      message: 'Filter harga',
-                      child: Badge(
-                        isLabelVisible: hasPriceFilter,
-                        backgroundColor: AppColors.primary,
-                        child: Icon(
-                          Icons.tune,
-                          color: _searchController.text.trim().isEmpty
-                              ? AppColors.textHint
-                              : AppColors.textPrimary,
+                if (!isCompact) ...[
+                  _Greeting(name: userName, avatar: avatar),
+                  const SizedBox(height: 18),
+                ],
+                Row(
+                  spacing: 10,
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        key: const Key('catalog_search'),
+                        controller: _searchController,
+                        textInputAction: TextInputAction.search,
+                        onSubmitted: _submitSearch,
+                        onChanged: (_) => setState(() {}),
+                        decoration: InputDecoration(
+                          hintText: 'Cari produk di ${AppConfig.appName}...',
+                          fillColor: AppColors.surface,
+                          prefixIcon: const Icon(Icons.search_rounded),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 14,
+                          ),
+                          suffixIcon: _searchController.text.isEmpty
+                              ? null
+                              : IconButton(
+                                  tooltip: 'Hapus pencarian',
+                                  icon: const Icon(Icons.close_rounded),
+                                  onPressed: () {
+                                    _searchController.clear();
+                                    setState(() {});
+                                    _submitSearch('');
+                                  },
+                                ),
                         ),
                       ),
                     ),
-                  ),
+                    Tooltip(
+                      message: 'Filter harga',
+                      child: Material(
+                        color: canFilter
+                            ? Colors.white
+                            : Colors.white.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(14),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: canFilter ? _openPriceFilter : null,
+                          child: SizedBox.square(
+                            dimension: 52,
+                            child: Badge(
+                              isLabelVisible: hasPriceFilter,
+                              backgroundColor: AppColors.warning,
+                              smallSize: 10,
+                              alignment: const AlignmentDirectional(
+                                0.45,
+                                -0.45,
+                              ),
+                              child: Center(
+                                child: Icon(
+                                  Icons.tune_rounded,
+                                  color: canFilter
+                                      ? AppColors.primary
+                                      : Colors.white.withValues(alpha: 0.8),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (isCompact) avatar,
+                  ],
                 ),
               ],
             ),
           ),
-          if (viewModel.categories.isNotEmpty) ...[
-            _CategoryBar(
-              categories: viewModel.categories,
-              selectedCategoryId: viewModel.selectedCategoryId,
-              onSelected: viewModel.selectCategory,
-            ),
-            const SizedBox(height: 10),
-          ],
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Katalog Produk',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: AppColors.textSecondary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Text(
-                  '${viewModel.products.length} produk ditampilkan',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
+        ),
+        const SizedBox(height: 14),
+        if (viewModel.categories.isNotEmpty) ...[
+          _CategoryBar(
+            categories: viewModel.categories,
+            selectedCategoryId: viewModel.selectedCategoryId,
+            onSelected: viewModel.selectCategory,
           ),
-          Expanded(child: _buildContent(viewModel)),
+          const SizedBox(height: 14),
         ],
-      ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Katalog Produk',
+                  style: theme.textTheme.titleMedium,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.primarySoft,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  '${viewModel.products.length} produk',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(child: _buildContent(viewModel)),
+      ],
     );
   }
 
@@ -225,54 +267,30 @@ class _CatalogBodyState extends State<_CatalogBody> {
 
     if (viewModel.errorMessage case final message?
         when viewModel.products.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 12,
-            children: [
-              const Icon(
-                Icons.cloud_off,
-                size: 48,
-                color: AppColors.textSecondary,
-              ),
-              Text(message, textAlign: TextAlign.center),
-              FilledButton(
-                onPressed: viewModel.refresh,
-                child: const Text('Coba lagi'),
-              ),
-            ],
-          ),
+      return EmptyState(
+        icon: Icons.cloud_off_rounded,
+        title: 'Gagal memuat produk',
+        message: message,
+        isError: true,
+        action: FilledButton.icon(
+          onPressed: viewModel.refresh,
+          icon: const Icon(Icons.refresh_rounded),
+          label: const Text('Coba lagi'),
         ),
       );
     }
 
     if (viewModel.products.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 12,
-            children: [
-              const Icon(
-                Icons.inventory_2_outlined,
-                size: 48,
-                color: AppColors.textSecondary,
-              ),
-              const Text(
-                'Produk tidak ditemukan.',
-                textAlign: TextAlign.center,
-              ),
-              if (viewModel.isFiltering)
-                OutlinedButton(
-                  onPressed: _clearAll,
-                  child: const Text('Reset filter'),
-                ),
-            ],
-          ),
-        ),
+      return EmptyState(
+        icon: Icons.search_off_rounded,
+        title: 'Produk tidak ditemukan.',
+        message: 'Coba kata kunci lain atau ubah filternya.',
+        action: viewModel.isFiltering
+            ? OutlinedButton(
+                onPressed: _clearAll,
+                child: const Text('Reset filter'),
+              )
+            : null,
       );
     }
 
@@ -291,9 +309,9 @@ class _CatalogBodyState extends State<_CatalogBody> {
             sliver: SliverGrid(
               gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                 maxCrossAxisExtent: 220,
-                mainAxisSpacing: 12,
-                crossAxisSpacing: 12,
-                childAspectRatio: 0.72,
+                mainAxisSpacing: 14,
+                crossAxisSpacing: 14,
+                childAspectRatio: 0.64,
               ),
               delegate: SliverChildBuilderDelegate((context, index) {
                 final product = viewModel.products[index];
@@ -329,12 +347,9 @@ class _CatalogBodyState extends State<_CatalogBody> {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                 child: Column(
-                  spacing: 8,
+                  spacing: 10,
                   children: [
-                    Text(
-                      error,
-                      style: const TextStyle(color: AppColors.danger),
-                    ),
+                    MessageBanner(message: error),
                     OutlinedButton(
                       onPressed: viewModel.loadMore,
                       child: const Text('Muat lagi'),
@@ -349,16 +364,15 @@ class _CatalogBodyState extends State<_CatalogBody> {
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
                 child: Center(
                   child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.textPrimary,
-                      side: const BorderSide(color: AppColors.border),
-                      backgroundColor: AppColors.surface,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
                     onPressed: viewModel.loadMore,
-                    child: const Text('Muat Lebih Banyak'),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 6,
+                      children: [
+                        Text('Muat Lebih Banyak'),
+                        Icon(Icons.expand_more_rounded, size: 20),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -383,7 +397,7 @@ class _CategoryBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 38,
+      height: 40,
       child: ListView.separated(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         scrollDirection: Axis.horizontal,
@@ -397,18 +411,22 @@ class _CategoryBar extends StatelessWidget {
               : selectedCategoryId == category!.id;
           return ChoiceChip(
             label: Text(isAll ? 'Semua' : category!.name),
+            avatar: isAll
+                ? Icon(
+                    Icons.apps_rounded,
+                    size: 16,
+                    color: selected ? Colors.white : AppColors.primary,
+                  )
+                : null,
             selected: selected,
             showCheckmark: false,
             onSelected: (_) => onSelected(isAll ? null : category!.id),
-            selectedColor: AppColors.primary,
-            backgroundColor: AppColors.surface,
             side: BorderSide(
               color: selected ? AppColors.primary : AppColors.border,
             ),
-            shape: const StadiumBorder(),
             labelStyle: TextStyle(
               color: selected ? Colors.white : AppColors.textPrimary,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
               fontSize: 13,
             ),
           );
@@ -429,57 +447,225 @@ class _ProductCard extends StatelessWidget {
     final theme = Theme.of(context);
     final categoryName = product.category?.name ?? 'Umum';
 
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: Container(
-                color: AppColors.background,
-                padding: const EdgeInsets.all(10),
-                child: ProductImage(imageUrl: product.imageUrl),
-              ),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.border),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x080F172A),
+            blurRadius: 12,
+            offset: Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(20),
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Container(
+                          color: AppColors.surfaceMuted,
+                          padding: const EdgeInsets.all(12),
+                          child: ProductImage(imageUrl: product.imageUrl),
+                        ),
+                        if (!product.isAvailable)
+                          Container(
+                            color: Colors.white.withValues(alpha: 0.6),
+                            alignment: Alignment.center,
+                            child: const _Tag(
+                              label: 'Stok habis',
+                              color: AppColors.textPrimary,
+                              textColor: Colors.white,
+                            ),
+                          ),
+                        Positioned(
+                          top: 8,
+                          left: 8,
+                          right: 8,
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: _Tag(
+                              label: categoryName,
+                              color: Colors.white.withValues(alpha: 0.92),
+                              textColor: AppColors.primary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 10, 4, 2),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 6,
+                    children: [
+                      Text(
+                        product.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          height: 1.3,
+                        ),
+                      ),
+                      Text(
+                        Formatters.rupiah(product.price),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.price,
+                        ),
+                      ),
+                      Row(
+                        spacing: 4,
+                        children: [
+                          Icon(
+                            product.isAvailable
+                                ? Icons.inventory_2_outlined
+                                : Icons.remove_shopping_cart_outlined,
+                            size: 14,
+                            color: product.isAvailable
+                                ? AppColors.textHint
+                                : AppColors.danger,
+                          ),
+                          Expanded(
+                            child: Text(
+                              product.isAvailable
+                                  ? 'Stok ${product.stock}'
+                                  : 'Habis',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: product.isAvailable
+                                    ? AppColors.textSecondary
+                                    : AppColors.danger,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 4,
-                children: [
-                  Text(
-                    '$categoryName · Stok ${product.stock}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                  Text(
-                    product.name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                      height: 1.25,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    Formatters.rupiah(product.price),
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.price,
-                      fontFamily: 'monospace',
-                    ),
-                  ),
-                ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Label kecil berbentuk kapsul.
+class _Tag extends StatelessWidget {
+  const _Tag({
+    required this.label,
+    required this.color,
+    required this.textColor,
+  });
+
+  final String label;
+  final Color color;
+  final Color textColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          color: textColor,
+          fontSize: 10.5,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+}
+
+/// Sapaan di header katalog.
+class _Greeting extends StatelessWidget {
+  const _Greeting({required this.name, required this.avatar});
+
+  final String? name;
+  final Widget avatar;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final firstName = name?.trim().split(' ').first ?? '';
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 2,
+            children: [
+              Text(
+                firstName.isEmpty ? 'Halo!' : 'Halo, $firstName',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: Colors.white.withValues(alpha: 0.85),
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-            ),
-          ],
+              Text(
+                'Mau belanja apa hari ini?',
+                style: theme.textTheme.titleLarge?.copyWith(
+                  color: Colors.white,
+                ),
+              ),
+            ],
+          ),
+        ),
+        avatar,
+      ],
+    );
+  }
+}
+
+/// Foto profil pengguna di header katalog. Diketuk untuk membuka Profil.
+class _HeaderAvatar extends StatelessWidget {
+  const _HeaderAvatar({required this.name, this.imageUrl, this.onTap});
+
+  final String name;
+  final String? imageUrl;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Buka profil',
+      child: Material(
+        color: Colors.white,
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(2.5),
+            child: UserAvatar(name: name, imageUrl: imageUrl, radius: 21),
+          ),
         ),
       ),
     );
@@ -532,7 +718,6 @@ class _PriceFilterDialogState extends State<_PriceFilterDialog> {
             decoration: const InputDecoration(
               labelText: 'Harga minimum',
               prefixText: 'Rp ',
-              border: OutlineInputBorder(),
             ),
           ),
           TextField(
@@ -541,7 +726,6 @@ class _PriceFilterDialogState extends State<_PriceFilterDialog> {
             decoration: const InputDecoration(
               labelText: 'Harga maksimum',
               prefixText: 'Rp ',
-              border: OutlineInputBorder(),
             ),
           ),
         ],

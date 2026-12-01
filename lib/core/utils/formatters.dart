@@ -22,7 +22,10 @@ abstract final class Formatters {
       final kg = grams / 1000;
       final formatted = kg == kg.roundToDouble()
           ? kg.toStringAsFixed(0)
-          : kg.toStringAsFixed(2).replaceFirst(RegExp(r'0+$'), '').replaceAll('.', ',');
+          : kg
+                .toStringAsFixed(2)
+                .replaceFirst(RegExp(r'0+$'), '')
+                .replaceAll('.', ',');
       return '$formatted kg';
     }
     return '${grams.round()} g';

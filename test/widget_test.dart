@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:project_mola/app.dart';
 import 'package:project_mola/core/storage/token_storage.dart';
 
@@ -74,10 +75,15 @@ const loginOk = (
 Future<void> pumpApp(
   WidgetTester tester,
   FakeServer server,
-  FakeTokenStorage storage,
-) async {
+  FakeTokenStorage storage, {
+  String? minAppVersion,
+}) async {
   await tester.pumpWidget(
-    MyApp(tokenStorage: storage, dio: Dio()..httpClientAdapter = server),
+    MyApp(
+      tokenStorage: storage,
+      dio: Dio()..httpClientAdapter = server,
+      minAppVersion: minAppVersion,
+    ),
   );
   await tester.pumpAndSettle();
 }
@@ -95,6 +101,16 @@ Future<void> tapButton(WidgetTester tester, String label) async {
 }
 
 void main() {
+  setUp(() {
+    PackageInfo.setMockInitialValues(
+      appName: 'Mola Store',
+      packageName: 'project_mola',
+      version: '1.0.0',
+      buildNumber: '1',
+      buildSignature: '',
+    );
+  });
+
   testWidgets('input kosong ditolak tanpa mengirim request', (tester) async {
     final server = FakeServer((_) => loginOk);
     await pumpApp(tester, server, FakeTokenStorage());
@@ -121,13 +137,10 @@ void main() {
 
     expect(find.text('Katalog Produk'), findsOneWidget);
     expect(storage.token, '14|abc');
-    expect(
-      server.requests.where((r) => r.path == '/login').single.data,
-      {
-        'email': 'budi@example.com',
-        'password': 'password123',
-      },
-    );
+    expect(server.requests.where((r) => r.path == '/login').single.data, {
+      'email': 'budi@example.com',
+      'password': 'password123',
+    });
 
     await tester.tap(find.text('Profil'));
     await tester.pumpAndSettle();
@@ -248,5 +261,73 @@ void main() {
     await tester.tap(find.text('Profil'));
     await tester.pumpAndSettle();
     expect(find.text('Halo, Budi Santoso'), findsOneWidget);
+  });
+
+  testWidgets('splash menampilkan versi lalu pindah ke login', (tester) async {
+    final server = FakeServer((_) => loginOk);
+    await tester.pumpWidget(
+      MyApp(
+        tokenStorage: FakeTokenStorage(),
+        dio: Dio()..httpClientAdapter = server,
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Mola Store'), findsOneWidget);
+    expect(find.text('Versi 1.0.0'), findsOneWidget);
+    expect(find.text('Masuk ke akunmu'), findsNothing);
+
+    await tester.pumpAndSettle();
+    expect(find.text('Masuk ke akunmu'), findsOneWidget);
+    // Tanpa token, sesi tidak perlu diperiksa ke server.
+    expect(server.requests, isEmpty);
+  });
+
+  testWidgets('versi terlalu lama diminta update tanpa cek sesi', (
+    tester,
+  ) async {
+    final server = FakeServer(
+      (_) => (
+        200,
+        {
+          'success': true,
+          'data': {'user': user},
+        },
+      ),
+    );
+    await pumpApp(
+      tester,
+      server,
+      FakeTokenStorage('14|abc'),
+      minAppVersion: '1.2.0',
+    );
+
+    expect(find.text('Pembaruan diperlukan'), findsOneWidget);
+    expect(find.textContaining('1.2.0 atau yang lebih baru'), findsOneWidget);
+    expect(find.text('Katalog Produk'), findsNothing);
+    expect(server.requests, isEmpty);
+  });
+
+  testWidgets('versi yang memenuhi batas minimum boleh lanjut', (tester) async {
+    await pumpApp(
+      tester,
+      FakeServer((_) => loginOk),
+      FakeTokenStorage(),
+      minAppVersion: '1.0.0',
+    );
+
+    expect(find.text('Masuk ke akunmu'), findsOneWidget);
+  });
+
+  testWidgets('tanpa internet bisa keluar ke halaman login', (tester) async {
+    final storage = FakeTokenStorage('14|abc');
+    await pumpApp(tester, FakeServer((_) => null), storage);
+
+    expect(find.text('Coba lagi'), findsOneWidget);
+    await tester.tap(find.text('Keluar'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Masuk ke akunmu'), findsOneWidget);
+    expect(storage.token, isNull);
   });
 }

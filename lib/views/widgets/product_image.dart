@@ -21,7 +21,8 @@ class ProductImage extends StatelessWidget {
       return _placeholder(context);
     }
 
-    final isSvg = Uri.tryParse(url)?.path.toLowerCase().endsWith('.svg') ?? false;
+    final isSvg =
+        Uri.tryParse(url)?.path.toLowerCase().endsWith('.svg') ?? false;
     if (isSvg) {
       return SvgPicture.network(
         url,

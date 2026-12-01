@@ -2,21 +2,26 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'core/config/app_config.dart';
 import 'core/network/api_client.dart';
 import 'core/storage/token_storage.dart';
 import 'core/theme/app_theme.dart';
 import 'repositories/auth_repository.dart';
 import 'repositories/catalog_repository.dart';
+import 'repositories/version_repository.dart';
 import 'services/auth_service.dart';
 import 'services/catalog_service.dart';
-import 'views/auth/auth_gate.dart';
+import 'services/version_service.dart';
+import 'views/splash/splash_view.dart';
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key, this.tokenStorage, this.dio});
+  const MyApp({super.key, this.tokenStorage, this.dio, this.minAppVersion});
 
-  /// Diisi hanya oleh tes untuk mengganti penyimpanan dan jaringan asli.
+  /// Diisi hanya oleh tes untuk mengganti penyimpanan, jaringan, dan batas
+  /// versi asli.
   final TokenStorage? tokenStorage;
   final Dio? dio;
+  final String? minAppVersion;
 
   @override
   Widget build(BuildContext context) {
@@ -37,6 +42,12 @@ class MyApp extends StatelessWidget {
           create: (context) =>
               CatalogRepository(context.read<CatalogService>()),
         ),
+        Provider(
+          create: (_) => VersionRepository(
+            VersionService(),
+            minimumVersion: minAppVersion ?? AppConfig.minAppVersion,
+          ),
+        ),
         ChangeNotifierProvider(
           create: (context) {
             final repository = AuthRepository(
@@ -51,7 +62,7 @@ class MyApp extends StatelessWidget {
       child: MaterialApp(
         title: 'Mola Store',
         theme: AppTheme.light,
-        home: const AuthGate(),
+        home: const SplashView(),
       ),
     );
   }

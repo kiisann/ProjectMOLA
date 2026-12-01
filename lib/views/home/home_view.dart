@@ -34,11 +34,7 @@ class _HomeContentState extends State<_HomeContent> {
     return Scaffold(
       body: IndexedStack(
         index: _currentIndex,
-        children: const [
-          CatalogView(),
-          _CartPlaceholderTab(),
-          _ProfileTab(),
-        ],
+        children: const [CatalogView(), _CartPlaceholderTab(), _ProfileTab()],
       ),
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
@@ -77,7 +73,10 @@ class _HomeContentState extends State<_HomeContent> {
             ),
             NavigationDestination(
               icon: Icon(Icons.person_outline, color: AppColors.textSecondary),
-              selectedIcon: Icon(Icons.person_outline, color: AppColors.primary),
+              selectedIcon: Icon(
+                Icons.person_outline,
+                color: AppColors.primary,
+              ),
               label: 'Profil',
             ),
           ],

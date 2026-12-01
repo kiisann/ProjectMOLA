@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:project_mola/app.dart';
 import 'package:project_mola/core/storage/token_storage.dart';
 import 'package:project_mola/core/utils/formatters.dart';
@@ -83,7 +84,11 @@ Map<String, dynamic> _productJson({
   int stock = 10,
 }) => {
   'id': id,
-  'category': {'id': categoryId, 'name': categoryName, 'slug': categoryName.toLowerCase()},
+  'category': {
+    'id': categoryId,
+    'name': categoryName,
+    'slug': categoryName.toLowerCase(),
+  },
   'name': name,
   'slug': name.toLowerCase().replaceAll(' ', '-'),
   'sku': 'SKU-000$id',
@@ -97,6 +102,16 @@ Map<String, dynamic> _productJson({
 };
 
 void main() {
+  setUp(() {
+    PackageInfo.setMockInitialValues(
+      appName: 'Mola Store',
+      packageName: 'project_mola',
+      version: '1.0.0',
+      buildNumber: '1',
+      buildSignature: '',
+    );
+  });
+
   test('Formatters memformat rupiah dan berat dengan benar', () {
     expect(Formatters.rupiah(7500000), 'Rp 7.500.000');
     expect(Formatters.rupiah(150000), 'Rp 150.000');
@@ -105,258 +120,307 @@ void main() {
     expect(Formatters.weight(2000), '2 kg');
   });
 
-  test('Product.fromJson mem-parse price & weight bertipe String maupun num', () {
-    final fromString = Product.fromJson(
-      _productJson(
-        id: 1,
-        name: 'Laptop',
-        categoryId: 1,
-        categoryName: 'Elektronik',
-        price: '7500000.00',
-      ),
-    );
-    expect(fromString.price, 7500000);
-    expect(fromString.weight, 1200);
-    expect(fromString.isAvailable, isTrue);
+  test(
+    'Product.fromJson mem-parse price & weight bertipe String maupun num',
+    () {
+      final fromString = Product.fromJson(
+        _productJson(
+          id: 1,
+          name: 'Laptop',
+          categoryId: 1,
+          categoryName: 'Elektronik',
+          price: '7500000.00',
+        ),
+      );
+      expect(fromString.price, 7500000);
+      expect(fromString.weight, 1200);
+      expect(fromString.isAvailable, isTrue);
 
-    final fromNum = Product.fromJson({
-      ..._productJson(
-        id: 2,
-        name: 'Kemeja',
-        categoryId: 2,
-        categoryName: 'Fashion',
-      ),
-      'price': 175000,
-      'weight': 300,
-      'stock': 0,
-    });
-    expect(fromNum.price, 175000);
-    expect(fromNum.weight, 300);
-    expect(fromNum.isAvailable, isFalse);
-  });
+      final fromNum = Product.fromJson({
+        ..._productJson(
+          id: 2,
+          name: 'Kemeja',
+          categoryId: 2,
+          categoryName: 'Fashion',
+        ),
+        'price': 175000,
+        'weight': 300,
+        'stock': 0,
+      });
+      expect(fromNum.price, 175000);
+      expect(fromNum.weight, 300);
+      expect(fromNum.isAvailable, isFalse);
+    },
+  );
 
-  testWidgets('katalog memuat kategori, produk, filter, cari, pagination, dan detail', (
-    tester,
-  ) async {
-    final server = _FakeServer((request) {
-      if (request.path == '/profile') {
-        return (200, {'success': true, 'data': {'user': _user}});
-      }
-      if (request.path == '/categories') {
-        return (200, {
-          'success': true,
-          'data': _categories,
-          'pagination': {
-            'current_page': 1,
-            'per_page': 10,
-            'total': 2,
-            'last_page': 1,
-          },
-        });
-      }
-      if (request.path == '/products') {
-        final page = request.queryParameters['page'] ?? 1;
-        if (page == 2) {
-          return (200, {
-            'success': true,
-            'data': [
-              _productJson(
-                id: 3,
-                name: 'Monitor 24 Inch',
+  testWidgets(
+    'katalog memuat kategori, produk, filter, cari, pagination, dan detail',
+    (tester) async {
+      final server = _FakeServer((request) {
+        if (request.path == '/profile') {
+          return (
+            200,
+            {
+              'success': true,
+              'data': {'user': _user},
+            },
+          );
+        }
+        if (request.path == '/categories') {
+          return (
+            200,
+            {
+              'success': true,
+              'data': _categories,
+              'pagination': {
+                'current_page': 1,
+                'per_page': 10,
+                'total': 2,
+                'last_page': 1,
+              },
+            },
+          );
+        }
+        if (request.path == '/products') {
+          final page = request.queryParameters['page'] ?? 1;
+          if (page == 2) {
+            return (
+              200,
+              {
+                'success': true,
+                'data': [
+                  _productJson(
+                    id: 3,
+                    name: 'Monitor 24 Inch',
+                    categoryId: 1,
+                    categoryName: 'Elektronik',
+                    price: '1800000.00',
+                  ),
+                ],
+                'pagination': {
+                  'current_page': 2,
+                  'per_page': 1,
+                  'total': 2,
+                  'last_page': 2,
+                },
+              },
+            );
+          }
+          return (
+            200,
+            {
+              'success': true,
+              'data': [
+                _productJson(
+                  id: 1,
+                  name: 'Laptop Asus',
+                  categoryId: 1,
+                  categoryName: 'Elektronik',
+                  price: '7500000.00',
+                ),
+              ],
+              'pagination': {
+                'current_page': 1,
+                'per_page': 1,
+                'total': 2,
+                'last_page': 2,
+              },
+            },
+          );
+        }
+        if (request.path == '/products/category/2') {
+          return (
+            200,
+            {
+              'success': true,
+              'data': [
+                _productJson(
+                  id: 2,
+                  name: 'Kemeja Casual',
+                  categoryId: 2,
+                  categoryName: 'Fashion',
+                  price: '175000.00',
+                ),
+              ],
+              'pagination': {
+                'current_page': 1,
+                'per_page': 10,
+                'total': 1,
+                'last_page': 1,
+              },
+            },
+          );
+        }
+        if (request.path == '/products/search') {
+          return (
+            200,
+            {
+              'success': true,
+              'data': [
+                _productJson(
+                  id: 4,
+                  name: 'Charger GaN 65W',
+                  categoryId: 1,
+                  categoryName: 'Elektronik',
+                  price: '250000.00',
+                ),
+              ],
+              'pagination': {
+                'current_page': 1,
+                'per_page': 10,
+                'total': 1,
+                'last_page': 1,
+              },
+            },
+          );
+        }
+        if (request.path == '/products/4') {
+          return (
+            200,
+            {
+              'success': true,
+              'data': _productJson(
+                id: 4,
+                name: 'Charger GaN 65W',
                 categoryId: 1,
                 categoryName: 'Elektronik',
-                price: '1800000.00',
+                price: '250000.00',
               ),
-            ],
-            'pagination': {
-              'current_page': 2,
-              'per_page': 1,
-              'total': 2,
-              'last_page': 2,
             },
-          });
+          );
         }
-        return (200, {
-          'success': true,
-          'data': [
-            _productJson(
-              id: 1,
-              name: 'Laptop Asus',
-              categoryId: 1,
-              categoryName: 'Elektronik',
-              price: '7500000.00',
-            ),
-          ],
-          'pagination': {
-            'current_page': 1,
-            'per_page': 1,
-            'total': 2,
-            'last_page': 2,
-          },
-        });
-      }
-      if (request.path == '/products/category/2') {
-        return (200, {
-          'success': true,
-          'data': [
-            _productJson(
-              id: 2,
-              name: 'Kemeja Casual',
-              categoryId: 2,
-              categoryName: 'Fashion',
-              price: '175000.00',
-            ),
-          ],
-          'pagination': {
-            'current_page': 1,
-            'per_page': 10,
-            'total': 1,
-            'last_page': 1,
-          },
-        });
-      }
-      if (request.path == '/products/search') {
-        return (200, {
-          'success': true,
-          'data': [
-            _productJson(
-              id: 4,
-              name: 'Charger GaN 65W',
-              categoryId: 1,
-              categoryName: 'Elektronik',
-              price: '250000.00',
-            ),
-          ],
-          'pagination': {
-            'current_page': 1,
-            'per_page': 10,
-            'total': 1,
-            'last_page': 1,
-          },
-        });
-      }
-      if (request.path == '/products/4') {
-        return (200, {
-          'success': true,
-          'data': _productJson(
-            id: 4,
-            name: 'Charger GaN 65W',
-            categoryId: 1,
-            categoryName: 'Elektronik',
-            price: '250000.00',
-          ),
-        });
-      }
-      return (404, {'success': false, 'message': 'Not found'});
-    });
+        return (404, {'success': false, 'message': 'Not found'});
+      });
 
-    await tester.pumpWidget(
-      MyApp(
-        tokenStorage: _FakeTokenStorage('14|abc'),
-        dio: Dio()..httpClientAdapter = server,
-      ),
-    );
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        MyApp(
+          tokenStorage: _FakeTokenStorage('14|abc'),
+          dio: Dio()..httpClientAdapter = server,
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    // Kategori dan halaman 1 produk tampil.
-    expect(find.text('Elektronik'), findsWidgets);
-    expect(find.text('Fashion'), findsOneWidget);
-    expect(find.text('Laptop Asus'), findsOneWidget);
-    expect(find.text('Rp 7.500.000'), findsOneWidget);
+      // Kategori dan halaman 1 produk tampil.
+      expect(find.text('Elektronik'), findsWidgets);
+      expect(find.text('Fashion'), findsOneWidget);
+      expect(find.text('Laptop Asus'), findsOneWidget);
+      expect(find.text('Rp 7.500.000'), findsOneWidget);
 
-    // Muat halaman berikutnya.
-    final loadMoreButton = find.widgetWithText(OutlinedButton, 'Muat Lebih Banyak');
-    await tester.ensureVisible(loadMoreButton);
-    await tester.tap(loadMoreButton);
-    await tester.pumpAndSettle();
-    expect(find.text('Monitor 24 Inch'), findsOneWidget);
+      // Muat halaman berikutnya.
+      final loadMoreButton = find.widgetWithText(
+        OutlinedButton,
+        'Muat Lebih Banyak',
+      );
+      await tester.ensureVisible(loadMoreButton);
+      await tester.tap(loadMoreButton);
+      await tester.pumpAndSettle();
+      expect(find.text('Monitor 24 Inch'), findsOneWidget);
 
-    // Filter kategori Fashion.
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Fashion'));
-    await tester.pumpAndSettle();
-    expect(find.text('Kemeja Casual'), findsOneWidget);
-    expect(find.text('Laptop Asus'), findsNothing);
+      // Filter kategori Fashion.
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Fashion'));
+      await tester.pumpAndSettle();
+      expect(find.text('Kemeja Casual'), findsOneWidget);
+      expect(find.text('Laptop Asus'), findsNothing);
 
-    // Pencarian produk.
-    await tester.enterText(find.byKey(const Key('catalog_search')), 'charger');
-    await tester.testTextInput.receiveAction(TextInputAction.search);
-    await tester.pumpAndSettle();
-    expect(find.text('Charger GaN 65W'), findsOneWidget);
+      // Pencarian produk.
+      await tester.enterText(
+        find.byKey(const Key('catalog_search')),
+        'charger',
+      );
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      expect(find.text('Charger GaN 65W'), findsOneWidget);
 
-    // Buka detail produk (modal bottom sheet).
-    await tester.tap(find.text('Charger GaN 65W'));
-    await tester.pumpAndSettle();
-    expect(find.text('Detail Produk'), findsOneWidget);
-    expect(find.text('Elektronik · SKU SKU-0004'), findsOneWidget);
-    expect(find.text('10 unit'), findsOneWidget);
-    expect(find.text('1,2 kg'), findsOneWidget);
-    expect(find.text('Tambah ke Keranjang'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Deskripsi Charger GaN 65W'),
-      100,
-      scrollable: find.byType(Scrollable).last,
-    );
-    expect(find.text('Deskripsi Charger GaN 65W'), findsOneWidget);
-  });
+      // Buka detail produk (modal bottom sheet).
+      await tester.tap(find.text('Charger GaN 65W'));
+      await tester.pumpAndSettle();
+      expect(find.text('Detail Produk'), findsOneWidget);
+      expect(find.text('Elektronik · SKU SKU-0004'), findsOneWidget);
+      expect(find.text('10 unit'), findsOneWidget);
+      expect(find.text('1,2 kg'), findsOneWidget);
+      expect(find.text('Tambah ke Keranjang'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Deskripsi Charger GaN 65W'),
+        100,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(find.text('Deskripsi Charger GaN 65W'), findsOneWidget);
+    },
+  );
 
   testWidgets('scroll ke produk ke-7 otomatis memuat halaman berikutnya', (
     tester,
   ) async {
     final server = _FakeServer((request) {
       if (request.path == '/profile') {
-        return (200, {'success': true, 'data': {'user': _user}});
+        return (
+          200,
+          {
+            'success': true,
+            'data': {'user': _user},
+          },
+        );
       }
       if (request.path == '/categories') {
-        return (200, {
-          'success': true,
-          'data': _categories,
-          'pagination': {
-            'current_page': 1,
-            'per_page': 10,
-            'total': 2,
-            'last_page': 1,
+        return (
+          200,
+          {
+            'success': true,
+            'data': _categories,
+            'pagination': {
+              'current_page': 1,
+              'per_page': 10,
+              'total': 2,
+              'last_page': 1,
+            },
           },
-        });
+        );
       }
       if (request.path == '/products') {
         final page = request.queryParameters['page'] ?? 1;
         if (page == 2) {
-          return (200, {
+          return (
+            200,
+            {
+              'success': true,
+              'data': [
+                _productJson(
+                  id: 11,
+                  name: 'Produk Halaman 2',
+                  categoryId: 1,
+                  categoryName: 'Elektronik',
+                ),
+              ],
+              'pagination': {
+                'current_page': 2,
+                'per_page': 10,
+                'total': 11,
+                'last_page': 2,
+              },
+            },
+          );
+        }
+        return (
+          200,
+          {
             'success': true,
             'data': [
-              _productJson(
-                id: 11,
-                name: 'Produk Halaman 2',
-                categoryId: 1,
-                categoryName: 'Elektronik',
-              ),
+              for (var i = 1; i <= 10; i++)
+                _productJson(
+                  id: i,
+                  name: 'Produk $i',
+                  categoryId: 1,
+                  categoryName: 'Elektronik',
+                ),
             ],
             'pagination': {
-              'current_page': 2,
+              'current_page': 1,
               'per_page': 10,
               'total': 11,
               'last_page': 2,
             },
-          });
-        }
-        return (200, {
-          'success': true,
-          'data': [
-            for (var i = 1; i <= 10; i++)
-              _productJson(
-                id: i,
-                name: 'Produk $i',
-                categoryId: 1,
-                categoryName: 'Elektronik',
-              ),
-          ],
-          'pagination': {
-            'current_page': 1,
-            'per_page': 10,
-            'total': 11,
-            'last_page': 2,
           },
-        });
+        );
       }
       return (404, {'success': false, 'message': 'Not found'});
     });

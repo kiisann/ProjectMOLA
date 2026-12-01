@@ -261,7 +261,10 @@ class _CatalogBodyState extends State<_CatalogBody> {
                 size: 48,
                 color: AppColors.textSecondary,
               ),
-              const Text('Produk tidak ditemukan.', textAlign: TextAlign.center),
+              const Text(
+                'Produk tidak ditemukan.',
+                textAlign: TextAlign.center,
+              ),
               if (viewModel.isFiltering)
                 OutlinedButton(
                   onPressed: _clearAll,
@@ -292,29 +295,26 @@ class _CatalogBodyState extends State<_CatalogBody> {
                 crossAxisSpacing: 12,
                 childAspectRatio: 0.72,
               ),
-              delegate: SliverChildBuilderDelegate(
-                (context, index) {
-                  final product = viewModel.products[index];
-                  final itemNumber = index + 1;
-                  if (itemNumber % 7 == 0 &&
-                      viewModel.hasNextPage &&
-                      !viewModel.isLoadingMore &&
-                      viewModel.loadMoreError == null &&
-                      viewModel.products.length > _lastTriggeredLength) {
-                    _lastTriggeredLength = viewModel.products.length;
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      if (mounted) {
-                        context.read<CatalogViewModel>().loadMore();
-                      }
-                    });
-                  }
-                  return _ProductCard(
-                    product: product,
-                    onTap: () => showProductDetailSheet(context, product),
-                  );
-                },
-                childCount: viewModel.products.length,
-              ),
+              delegate: SliverChildBuilderDelegate((context, index) {
+                final product = viewModel.products[index];
+                final itemNumber = index + 1;
+                if (itemNumber % 7 == 0 &&
+                    viewModel.hasNextPage &&
+                    !viewModel.isLoadingMore &&
+                    viewModel.loadMoreError == null &&
+                    viewModel.products.length > _lastTriggeredLength) {
+                  _lastTriggeredLength = viewModel.products.length;
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted) {
+                      context.read<CatalogViewModel>().loadMore();
+                    }
+                  });
+                }
+                return _ProductCard(
+                  product: product,
+                  onTap: () => showProductDetailSheet(context, product),
+                );
+              }, childCount: viewModel.products.length),
             ),
           ),
           if (viewModel.isLoadingMore)

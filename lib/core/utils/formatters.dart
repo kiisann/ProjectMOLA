@@ -30,4 +30,29 @@ abstract final class Formatters {
     }
     return '${grams.round()} g';
   }
+
+  static const List<String> _months = [
+    'Januari',
+    'Februari',
+    'Maret',
+    'April',
+    'Mei',
+    'Juni',
+    'Juli',
+    'Agustus',
+    'September',
+    'Oktober',
+    'November',
+    'Desember',
+  ];
+
+  /// Tanggal untuk tampilan, misalnya `20 Mei 1998`.
+  static String date(DateTime date) =>
+      '${date.day} ${_months[date.month - 1]} ${date.year}';
+
+  /// Tanggal dengan format API, misalnya `1998-05-20`.
+  static String apiDate(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-'
+      '${date.month.toString().padLeft(2, '0')}-'
+      '${date.day.toString().padLeft(2, '0')}';
 }

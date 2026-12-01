@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -19,6 +20,19 @@ class ProductImage extends StatelessWidget {
     final url = imageUrl?.trim();
     if (url == null || url.isEmpty) {
       return _placeholder(context);
+    }
+
+    // Khusus web: server storage tidak mengirim header CORS, sehingga
+    // SvgPicture.network dan Image.network biasa diblokir browser. Elemen
+    // <img> tidak terkena aturan itu dan bisa menampilkan SVG maupun raster.
+    // Di Android/iOS/desktop cabang ini tidak pernah dijalankan.
+    if (kIsWeb) {
+      return Image.network(
+        url,
+        fit: fit,
+        webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
+        errorBuilder: (_, _, _) => _placeholder(context),
+      );
     }
 
     final isSvg =

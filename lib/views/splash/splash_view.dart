@@ -6,6 +6,7 @@ import '../../repositories/auth_repository.dart';
 import '../../repositories/version_repository.dart';
 import '../../viewmodels/splash_view_model.dart';
 import '../auth/auth_gate.dart';
+import '../widgets/app_logo.dart';
 
 /// Halaman pertama saat aplikasi dibuka. Memeriksa versi aplikasi dan sesi
 /// login, lalu pindah ke `AuthGate`.
@@ -84,25 +85,47 @@ class _SplashContentState extends State<_SplashContent> {
     return Scaffold(
       backgroundColor: AppColors.surface,
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            children: [
-              const Spacer(flex: 3),
-              const _Brand(),
-              const Spacer(flex: 2),
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 250),
-                child: status,
-              ),
-              const Spacer(),
-              Text(
-                viewModel.appVersion == null
-                    ? ' '
-                    : 'Versi ${viewModel.appVersion}',
-                style: const TextStyle(color: AppColors.textHint, fontSize: 12),
-              ),
-            ],
+        // SizedBox selebar layar supaya Column tidak menempel di kiri:
+        // body Scaffold memberi batas lebar yang longgar.
+        child: SizedBox(
+          width: double.infinity,
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              children: [
+                // Logo dan status berada tepat di tengah layar. Bisa digulir
+                // bila layar terlalu pendek, misalnya HP dalam posisi miring.
+                Expanded(
+                  child: Center(
+                    child: SingleChildScrollView(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 400),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 40,
+                          children: [
+                            const _Brand(),
+                            AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 250),
+                              child: status,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Text(
+                  viewModel.appVersion == null
+                      ? ' '
+                      : 'Versi ${viewModel.appVersion}',
+                  style: const TextStyle(
+                    color: AppColors.textHint,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -119,26 +142,7 @@ class _Brand extends StatelessWidget {
     return Column(
       spacing: 16,
       children: [
-        Container(
-          width: 96,
-          height: 96,
-          decoration: BoxDecoration(
-            color: AppColors.primary,
-            borderRadius: BorderRadius.circular(28),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.primary.withValues(alpha: 0.3),
-                blurRadius: 24,
-                offset: const Offset(0, 10),
-              ),
-            ],
-          ),
-          child: const Icon(
-            Icons.shopping_bag_outlined,
-            size: 48,
-            color: Colors.white,
-          ),
-        ),
+        const AppLogo(size: 96),
         Text(
           'Mola Store',
           style: theme.textTheme.headlineMedium?.copyWith(

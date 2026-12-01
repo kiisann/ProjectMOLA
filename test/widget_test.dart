@@ -1,66 +1,13 @@
 // Tes alur autentikasi. Server dan penyimpanan diganti tiruan, jadi tidak
 // butuh internet dan tidak membuat data di server.
-import 'dart:convert';
-import 'dart:typed_data';
-
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:project_mola/app.dart';
-import 'package:project_mola/core/storage/token_storage.dart';
+import 'package:project_mola/views/widgets/app_logo.dart';
 
-class FakeTokenStorage implements TokenStorage {
-  FakeTokenStorage([this.token]);
-
-  String? token;
-
-  @override
-  Future<String?> read() async => token;
-
-  @override
-  Future<void> save(String value) async => token = value;
-
-  @override
-  Future<void> clear() async => token = null;
-}
-
-typedef FakeReply = (int status, Map<String, dynamic> body);
-
-class FakeServer implements HttpClientAdapter {
-  FakeServer(this.handle);
-
-  /// Mengembalikan null untuk meniru tidak ada koneksi.
-  final FakeReply? Function(RequestOptions request) handle;
-
-  final List<RequestOptions> requests = [];
-
-  @override
-  Future<ResponseBody> fetch(
-    RequestOptions options,
-    Stream<Uint8List>? requestStream,
-    Future<void>? cancelFuture,
-  ) async {
-    requests.add(options);
-    final reply = handle(options);
-    if (reply == null) {
-      throw DioException.connectionError(
-        requestOptions: options,
-        reason: 'offline',
-      );
-    }
-    return ResponseBody.fromString(
-      jsonEncode(reply.$2),
-      reply.$1,
-      headers: {
-        Headers.contentTypeHeader: [Headers.jsonContentType],
-      },
-    );
-  }
-
-  @override
-  void close({bool force = false}) {}
-}
+import 'helpers/fakes.dart';
 
 const user = {'id': 14, 'name': 'Budi Santoso', 'email': 'budi@example.com'};
 
@@ -87,6 +34,10 @@ Future<void> pumpApp(
   );
   await tester.pumpAndSettle();
 }
+
+/// Nama yang tampil di kepala halaman profil.
+String? nameOnProfile(WidgetTester tester) =>
+    tester.widget<Text>(find.byKey(const Key('profile_header_name'))).data;
 
 Future<void> fill(WidgetTester tester, String key, String text) async {
   await tester.enterText(find.byKey(Key(key)), text);
@@ -144,7 +95,7 @@ void main() {
 
     await tester.tap(find.text('Profil'));
     await tester.pumpAndSettle();
-    expect(find.text('Halo, Budi Santoso'), findsOneWidget);
+    expect(nameOnProfile(tester), 'Budi Santoso');
 
     await tester.tap(find.byTooltip('Logout'));
     await tester.pumpAndSettle();
@@ -183,7 +134,7 @@ void main() {
     expect(find.text('Katalog Produk'), findsOneWidget);
     await tester.tap(find.text('Profil'));
     await tester.pumpAndSettle();
-    expect(find.text('Halo, Budi Santoso'), findsOneWidget);
+    expect(nameOnProfile(tester), 'Budi Santoso');
   });
 
   testWidgets('register kembali ke login dengan email terisi', (tester) async {
@@ -223,7 +174,7 @@ void main() {
     expect(find.text('Katalog Produk'), findsOneWidget);
     await tester.tap(find.text('Profil'));
     await tester.pumpAndSettle();
-    expect(find.text('Halo, Budi Santoso'), findsOneWidget);
+    expect(nameOnProfile(tester), 'Budi Santoso');
   });
 
   testWidgets('token ditolak kembali ke login', (tester) async {
@@ -260,7 +211,7 @@ void main() {
     expect(find.text('Katalog Produk'), findsOneWidget);
     await tester.tap(find.text('Profil'));
     await tester.pumpAndSettle();
-    expect(find.text('Halo, Budi Santoso'), findsOneWidget);
+    expect(nameOnProfile(tester), 'Budi Santoso');
   });
 
   testWidgets('splash menampilkan versi lalu pindah ke login', (tester) async {
@@ -276,6 +227,17 @@ void main() {
     expect(find.text('Mola Store'), findsOneWidget);
     expect(find.text('Versi 1.0.0'), findsOneWidget);
     expect(find.text('Masuk ke akunmu'), findsNothing);
+
+    // Logo berada di tengah layar secara horizontal.
+    final screenCenter = tester.getCenter(find.byType(Scaffold)).dx;
+    expect(
+      tester.getCenter(find.byType(AppLogo)).dx,
+      moreOrLessEquals(screenCenter, epsilon: 1),
+    );
+    expect(
+      tester.getCenter(find.text('Mola Store')).dx,
+      moreOrLessEquals(screenCenter, epsilon: 1),
+    );
 
     await tester.pumpAndSettle();
     expect(find.text('Masuk ke akunmu'), findsOneWidget);

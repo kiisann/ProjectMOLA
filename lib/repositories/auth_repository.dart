@@ -82,6 +82,14 @@ class AuthRepository extends ChangeNotifier {
     _setUser(null);
   }
 
+  /// Memperbarui data pengguna setelah profil diubah. Diabaikan bila pengguna
+  /// sudah logout atau datanya milik akun lain, supaya respons yang datang
+  /// terlambat tidak membuat pengguna login kembali.
+  void updateCurrentUser(User user) {
+    if (_currentUser?.id != user.id) return;
+    _setUser(user);
+  }
+
   /// Dipanggil `ApiClient` saat token ditolak server.
   void expireSession() => _setUser(null);
 

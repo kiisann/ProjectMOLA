@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/utils/validators.dart';
 import '../../repositories/auth_repository.dart';
 import '../../viewmodels/login_view_model.dart';
+import '../widgets/app_logo.dart';
 import '../widgets/password_field.dart';
 import '../widgets/submit_button.dart';
 import 'register_view.dart';
@@ -80,6 +81,7 @@ class _LoginFormState extends State<_LoginForm> {
                   crossAxisAlignment: .stretch,
                   spacing: 16,
                   children: [
+                    const Center(child: AppLogo(size: 72)),
                     Text(
                       'Mola Store',
                       style: theme.textTheme.headlineMedium,

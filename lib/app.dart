@@ -8,9 +8,11 @@ import 'core/storage/token_storage.dart';
 import 'core/theme/app_theme.dart';
 import 'repositories/auth_repository.dart';
 import 'repositories/catalog_repository.dart';
+import 'repositories/profile_repository.dart';
 import 'repositories/version_repository.dart';
 import 'services/auth_service.dart';
 import 'services/catalog_service.dart';
+import 'services/profile_service.dart';
 import 'services/version_service.dart';
 import 'views/splash/splash_view.dart';
 
@@ -39,6 +41,9 @@ class MyApp extends StatelessWidget {
           create: (context) => CatalogService(context.read<ApiClient>()),
         ),
         Provider(
+          create: (context) => ProfileService(context.read<ApiClient>()),
+        ),
+        Provider(
           create: (context) =>
               CatalogRepository(context.read<CatalogService>()),
         ),
@@ -57,6 +62,12 @@ class MyApp extends StatelessWidget {
             context.read<ApiClient>().onUnauthorized = repository.expireSession;
             return repository;
           },
+        ),
+        Provider(
+          create: (context) => ProfileRepository(
+            service: context.read<ProfileService>(),
+            authRepository: context.read<AuthRepository>(),
+          ),
         ),
       ],
       child: MaterialApp(

@@ -119,12 +119,19 @@ void main() {
     await fill(tester, 'login_password', 'password123');
     await tapButton(tester, 'Masuk');
 
-    expect(find.text('Halo, Budi Santoso'), findsOneWidget);
+    expect(find.text('Katalog Produk'), findsOneWidget);
     expect(storage.token, '14|abc');
-    expect(server.requests.single.data, {
-      'email': 'budi@example.com',
-      'password': 'password123',
-    });
+    expect(
+      server.requests.where((r) => r.path == '/login').single.data,
+      {
+        'email': 'budi@example.com',
+        'password': 'password123',
+      },
+    );
+
+    await tester.tap(find.text('Profil'));
+    await tester.pumpAndSettle();
+    expect(find.text('Halo, Budi Santoso'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Logout'));
     await tester.pumpAndSettle();
@@ -160,6 +167,9 @@ void main() {
     expect(find.text('Email atau password tidak sesuai.'), findsNothing);
     await tapButton(tester, 'Masuk');
 
+    expect(find.text('Katalog Produk'), findsOneWidget);
+    await tester.tap(find.text('Profil'));
+    await tester.pumpAndSettle();
     expect(find.text('Halo, Budi Santoso'), findsOneWidget);
   });
 
@@ -197,6 +207,9 @@ void main() {
     );
     await pumpApp(tester, server, FakeTokenStorage('14|abc'));
 
+    expect(find.text('Katalog Produk'), findsOneWidget);
+    await tester.tap(find.text('Profil'));
+    await tester.pumpAndSettle();
     expect(find.text('Halo, Budi Santoso'), findsOneWidget);
   });
 
@@ -231,6 +244,9 @@ void main() {
     online = true;
     await tapButton(tester, 'Coba lagi');
 
+    expect(find.text('Katalog Produk'), findsOneWidget);
+    await tester.tap(find.text('Profil'));
+    await tester.pumpAndSettle();
     expect(find.text('Halo, Budi Santoso'), findsOneWidget);
   });
 }

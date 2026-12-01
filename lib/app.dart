@@ -4,8 +4,11 @@ import 'package:provider/provider.dart';
 
 import 'core/network/api_client.dart';
 import 'core/storage/token_storage.dart';
+import 'core/theme/app_theme.dart';
 import 'repositories/auth_repository.dart';
+import 'repositories/catalog_repository.dart';
 import 'services/auth_service.dart';
+import 'services/catalog_service.dart';
 import 'views/auth/auth_gate.dart';
 
 class MyApp extends StatelessWidget {
@@ -27,6 +30,13 @@ class MyApp extends StatelessWidget {
               ApiClient(tokenStorage: context.read<TokenStorage>(), dio: dio),
         ),
         Provider(create: (context) => AuthService(context.read<ApiClient>())),
+        Provider(
+          create: (context) => CatalogService(context.read<ApiClient>()),
+        ),
+        Provider(
+          create: (context) =>
+              CatalogRepository(context.read<CatalogService>()),
+        ),
         ChangeNotifierProvider(
           create: (context) {
             final repository = AuthRepository(
@@ -40,7 +50,7 @@ class MyApp extends StatelessWidget {
       ],
       child: MaterialApp(
         title: 'Mola Store',
-        theme: ThemeData(colorScheme: .fromSeed(seedColor: Colors.deepPurple)),
+        theme: AppTheme.light,
         home: const AuthGate(),
       ),
     );

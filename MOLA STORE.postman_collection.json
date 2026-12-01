@@ -1,0 +1,886 @@
+{
+  "info": {
+    "_postman_id": "41a73cda-fd00-41b5-9e47-c710b1f85229",
+    "name": "MOLA STORE",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "46292913",
+    "_collection_link": "https://go.postman.co/collection/46292913-41a73cda-fd00-41b5-9e47-c710b1f85229?source=collection_link"
+  },
+  "item": [
+    {
+      "name": "REGISTER",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "api-key",
+            "value": "moL@-2026"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"name\": \"Budi Santoso\",\n    \"email\": \"budi@example.com\",\n    \"phone\": \"081234567890\",\n    \"password\": \"password123\",\n    \"password_confirmation\": \"password123\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{BASE_URL}}/api/register",
+          "host": [
+            "{{BASE_URL}}"
+          ],
+          "path": [
+            "api",
+            "register"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "LOGIN",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "api-key",
+            "value": "moL@-2026"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"email\": \"fitri@example.test\",\n    \"password\": \"password123\"\n}\n\n// {\n//     \"email\": \"admin@tokodemo.test\",\n//     \"password\": \"password123\"\n// }",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{BASE_URL}}/api/login",
+          "host": [
+            "{{BASE_URL}}"
+          ],
+          "path": [
+            "api",
+            "login"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "LOGOUT",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "api-key",
+            "value": "moL@-2026"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer 3|NZ9XzUv9e7OKabhNuaGO4Fci45kLZoXWEC6xpQjq62f48dd0"
+          }
+        ],
+        "url": {
+          "raw": "{{BASE_URL}}/api/logout",
+          "host": [
+            "{{BASE_URL}}"
+          ],
+          "path": [
+            "api",
+            "logout"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "PROFILE",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "api-key",
+            "value": "moL@-2026"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer 4|UtLtxXDHskNpQc5eGakewaNjF8tAacuksoaBgVKz918c7351"
+          }
+        ],
+        "url": {
+          "raw": "{{BASE_URL}}/api/profile",
+          "host": [
+            "{{BASE_URL}}"
+          ],
+          "path": [
+            "api",
+            "profile"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "PROFILE",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "api-key",
+            "value": "moL@-2026"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer 4|UtLtxXDHskNpQc5eGakewaNjF8tAacuksoaBgVKz918c7351"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"name\": \"Budiono Siregar\",\n    \"phone\": \"081234567890\",\n    \"full_name\": \"Budiono Siregar\",\n    \"gender\": \"male\",\n    \"birth_date\": \"1998-05-20\",\n    \"address\": \"Jl. Sudirman No. 10\",\n    \"city\": \"Bandar Lampung\",\n    \"province\": \"Lampung\",\n    \"postal_code\": \"35111\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{BASE_URL}}/api/profile",
+          "host": [
+            "{{BASE_URL}}"
+          ],
+          "path": [
+            "api",
+            "profile"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "PROFILE-AVATAR",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "api-key",
+            "value": "moL@-2026"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer 4|UtLtxXDHskNpQc5eGakewaNjF8tAacuksoaBgVKz918c7351"
+          }
+        ],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "avatar",
+              "type": "file",
+              "src": [
+                "postman-cloud:///1f19028a-f718-44e0-9034-abebe6f1c49f"
+              ]
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{BASE_URL}}/api/profile/avatar",
+          "host": [
+            "{{BASE_URL}}"
+          ],
+          "path": [
+            "api",
+            "profile",
+            "avatar"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "CATEGORIES-PUBLIC",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "api-key",
+            "value": "moL@-2026"
+          }
+        ],
+        "url": {
+          "raw": "{{BASE_URL}}/api/categories?page=1",
+          "host": [
+            "{{BASE_URL}}"
+          ],
+          "path": [
+            "api",
+            "categories"
+          ],
+          "query": [
+            {
+              "key": "page",
+              "value": "1"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "DETAIL-CATEGORIES-PUBLIC",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "api-key",
+            "value": "moL@-2026"
+          }
+        ],
+        "url": {
+          "raw": "{{BASE_URL}}/api/categories/2",
+          "host": [
+            "{{BASE_URL}}"
+          ],
+          "path": [
+            "api",
+            "categories",
+            "2"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "CATEGORIES",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "api-key",
+            "value": "moL@-2026"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer 5|8mwLuihM6iwjqOgO6pRXsFLzkS0bdC0m8DYvI1qd87fcff8b"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"name\": \"Dekorasi Rumah\",\n    \"slug\": \"dekorasi\",\n    \"description\": \"Berbagai produk kebutuhan dekorasi rumah tangga seperti vas bunga, lemari, lukisan, lampu, dan dekorasi rumah lainnya.\",\n    \"is_active\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{BASE_URL}}/api/categories",
+          "host": [
+            "{{BASE_URL}}"
+          ],
+          "path": [
+            "api",
+            "categories"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "CATEGORIES",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "api-key",
+            "value": "moL@-2026"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer 5|8mwLuihM6iwjqOgO6pRXsFLzkS0bdC0m8DYvI1qd87fcff8b"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"description\": \"Berbagai produk elektronik, smartphone, komputer, laptop, dan aksesoris gadget.\",\n    \"is_active\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{BASE_URL}}/api/categories/1",
+          "host": [
+            "{{BASE_URL}}"
+          ],
+          "path": [
+            "api",
+            "categories",
+            "1"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "PRODUCTS-PUBLIC",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "api-key",
+            "value": "moL@-2026"
+          }
+        ],
+        "url": {
+          "raw": "{{BASE_URL}}/api/products?page=2",
+          "host": [
+            "{{BASE_URL}}"
+          ],
+          "path": [
+            "api",
+            "products"
+          ],
+          "query": [
+            {
+              "key": "page",
+              "value": "2"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "SEARCH-PRODUCTS-PUBLIC",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "api-key",
+            "value": "moL@-2026"
+          }
+        ],
+        "url": {
+          "raw": "{{BASE_URL}}/api/products/search?keyword=charger",
+          "host": [
+            "{{BASE_URL}}"
+          ],
+          "path": [
+            "api",
+            "products",
+            "search"
+          ],
+          "query": [
+            {
+              "key": "keyword",
+              "value": "charger",
+              "description": "required"
+            },
+            {
+              "key": "category_id",
+              "value": "",
+              "description": "opsional",
+              "disabled": true
+            },
+            {
+              "key": "min_price",
+              "value": "",
+              "description": "opsional",
+              "disabled": true
+            },
+            {
+              "key": "max_price",
+              "value": "",
+              "description": "opsional",
+              "disabled": true
+            },
+            {
+              "key": "page",
+              "value": "",
+              "description": "opsional",
+              "disabled": true
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "FILTER-PRODUCTS-PUBLIC",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "api-key",
+            "value": "moL@-2026"
+          }
+        ],
+        "url": {
+          "raw": "{{BASE_URL}}/api/products/category/2",
+          "host": [
+            "{{BASE_URL}}"
+          ],
+          "path": [
+            "api",
+            "products",
+            "category",
+            "2"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "DETAIL-PRODUCTS-PUBLIC",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "api-key",
+            "value": "moL@-2026"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{BASE_URL}}/api/products/1",
+          "host": [
+            "{{BASE_URL}}"
+          ],
+          "path": [
+            "api",
+            "products",
+            "1"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "PRODUCTS",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "api-key",
+            "value": "moL@-2026"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer 5|8mwLuihM6iwjqOgO6pRXsFLzkS0bdC0m8DYvI1qd87fcff8b"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"description\": \"Berbagai produk elektronik, smartphone, komputer, laptop, dan aksesoris gadget.\",\n    \"is_active\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{BASE_URL}}/api/products",
+          "host": [
+            "{{BASE_URL}}"
+          ],
+          "path": [
+            "api",
+            "products"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "PRODUCTS",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "api-key",
+            "value": "moL@-2026"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer 5|8mwLuihM6iwjqOgO6pRXsFLzkS0bdC0m8DYvI1qd87fcff8b"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"description\": \"Berbagai produk elektronik, smartphone, komputer, laptop, dan aksesoris gadget.\",\n    \"is_active\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{BASE_URL}}/api/products",
+          "host": [
+            "{{BASE_URL}}"
+          ],
+          "path": [
+            "api",
+            "products"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "CART",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "api-key",
+            "value": "moL@-2026"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer 5|8mwLuihM6iwjqOgO6pRXsFLzkS0bdC0m8DYvI1qd87fcff8b"
+          }
+        ],
+        "url": {
+          "raw": "{{BASE_URL}}/api/cart",
+          "host": [
+            "{{BASE_URL}}"
+          ],
+          "path": [
+            "api",
+            "cart"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "CART",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "api-key",
+            "value": "moL@-2026"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer 5|8mwLuihM6iwjqOgO6pRXsFLzkS0bdC0m8DYvI1qd87fcff8b"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"product_id\": 2,\n    \"quantity\": 3\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{BASE_URL}}/api/cart/items",
+          "host": [
+            "{{BASE_URL}}"
+          ],
+          "path": [
+            "api",
+            "cart",
+            "items"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "CART-ITEMS",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "api-key",
+            "value": "moL@-2026"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer 5|8mwLuihM6iwjqOgO6pRXsFLzkS0bdC0m8DYvI1qd87fcff8b"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"quantity\": 3\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{BASE_URL}}/api/cart/items/21",
+          "host": [
+            "{{BASE_URL}}"
+          ],
+          "path": [
+            "api",
+            "cart",
+            "items",
+            "21"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "CART",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "api-key",
+            "value": "moL@-2026"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer 5|8mwLuihM6iwjqOgO6pRXsFLzkS0bdC0m8DYvI1qd87fcff8b"
+          }
+        ],
+        "url": {
+          "raw": "{{BASE_URL}}/api/cart",
+          "host": [
+            "{{BASE_URL}}"
+          ],
+          "path": [
+            "api",
+            "cart"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "CART-ITEM",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "api-key",
+            "value": "moL@-2026"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer 5|8mwLuihM6iwjqOgO6pRXsFLzkS0bdC0m8DYvI1qd87fcff8b"
+          }
+        ],
+        "url": {
+          "raw": "{{BASE_URL}}/api/cart/items/21",
+          "host": [
+            "{{BASE_URL}}"
+          ],
+          "path": [
+            "api",
+            "cart",
+            "items",
+            "21"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "NOTIFICATION",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "api-key",
+            "value": "moL@-2026"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer 6|j7B3qpLoKAKByEzClUZsFTcRuini4qCHRUwVE113be8129cc"
+          }
+        ],
+        "url": {
+          "raw": "{{BASE_URL}}/api/notifications",
+          "host": [
+            "{{BASE_URL}}"
+          ],
+          "path": [
+            "api",
+            "notifications"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "FILTER-NOTIFICATION",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "api-key",
+            "value": "moL@-2026"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer 6|j7B3qpLoKAKByEzClUZsFTcRuini4qCHRUwVE113be8129cc"
+          }
+        ],
+        "url": {
+          "raw": "{{BASE_URL}}/api/notifications?is_read=0",
+          "host": [
+            "{{BASE_URL}}"
+          ],
+          "path": [
+            "api",
+            "notifications"
+          ],
+          "query": [
+            {
+              "key": "is_read",
+              "value": "0"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "HISTORIES",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "api-key",
+            "value": "moL@-2026"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer 5|8mwLuihM6iwjqOgO6pRXsFLzkS0bdC0m8DYvI1qd87fcff8b"
+          }
+        ],
+        "url": {
+          "raw": "{{BASE_URL}}/api/histories",
+          "host": [
+            "{{BASE_URL}}"
+          ],
+          "path": [
+            "api",
+            "histories"
+          ]
+        }
+      },
+      "response": []
+    }
+  ]
+}

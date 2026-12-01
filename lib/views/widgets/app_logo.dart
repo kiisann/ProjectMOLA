@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../core/config/app_config.dart';
 import '../../core/theme/app_theme.dart';
 
-/// Logo Mola Store yang dipakai di semua tampilan.
+/// Logo aplikasi yang dipakai di semua tampilan.
 ///
 /// Gambarnya diambil dari `assets/branding/logo.png`. Untuk mengganti logo,
 /// cukup timpa file itu. Logo dengan ukuran atau rasio apa pun dimasukkan ke
@@ -29,7 +30,7 @@ class AppLogo extends StatelessWidget {
           policy: ResizeImagePolicy.fit,
         ),
         fit: BoxFit.contain,
-        semanticLabel: 'Logo Mola Store',
+        semanticLabel: 'Logo ${AppConfig.appName}',
         // Bila file logo hilang atau rusak, tampilan tetap rapi.
         errorBuilder: (_, _, _) => _FallbackLogo(size: size),
       ),

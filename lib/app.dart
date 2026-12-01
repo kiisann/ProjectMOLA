@@ -71,7 +71,7 @@ class MyApp extends StatelessWidget {
         ),
       ],
       child: MaterialApp(
-        title: 'Mola Store',
+        title: AppConfig.appName,
         theme: AppTheme.light,
         home: const SplashView(),
       ),

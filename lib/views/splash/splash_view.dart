@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/config/app_config.dart';
 import '../../core/theme/app_theme.dart';
 import '../../repositories/auth_repository.dart';
 import '../../repositories/version_repository.dart';
@@ -144,7 +145,7 @@ class _Brand extends StatelessWidget {
       children: [
         const AppLogo(size: 96),
         Text(
-          'Mola Store',
+          AppConfig.appName,
           style: theme.textTheme.headlineMedium?.copyWith(
             fontWeight: FontWeight.w800,
             color: AppColors.textPrimary,

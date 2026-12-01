@@ -104,7 +104,7 @@ Map<String, dynamic> _productJson({
 void main() {
   setUp(() {
     PackageInfo.setMockInitialValues(
-      appName: 'Mola Store',
+      appName: 'BFF Store',
       packageName: 'project_mola',
       version: '1.0.0',
       buildNumber: '1',

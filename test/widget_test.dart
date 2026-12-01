@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:project_mola/app.dart';
+import 'package:project_mola/core/config/app_config.dart';
 import 'package:project_mola/views/widgets/app_logo.dart';
 
 import 'helpers/fakes.dart';
@@ -54,7 +55,7 @@ Future<void> tapButton(WidgetTester tester, String label) async {
 void main() {
   setUp(() {
     PackageInfo.setMockInitialValues(
-      appName: 'Mola Store',
+      appName: 'BFF Store',
       packageName: 'project_mola',
       version: '1.0.0',
       buildNumber: '1',
@@ -224,7 +225,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('Mola Store'), findsOneWidget);
+    expect(find.text(AppConfig.appName), findsOneWidget);
     expect(find.text('Versi 1.0.0'), findsOneWidget);
     expect(find.text('Masuk ke akunmu'), findsNothing);
 
@@ -235,7 +236,7 @@ void main() {
       moreOrLessEquals(screenCenter, epsilon: 1),
     );
     expect(
-      tester.getCenter(find.text('Mola Store')).dx,
+      tester.getCenter(find.text(AppConfig.appName)).dx,
       moreOrLessEquals(screenCenter, epsilon: 1),
     );
 

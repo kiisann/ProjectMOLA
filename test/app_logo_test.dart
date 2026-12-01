@@ -85,6 +85,21 @@ void main() {
       expect(_alpha(result, 576 - 100, 576), 0); // di kiri logo kosong
     });
 
+    test('ikon dengan latar tidak transparan (iOS, adaptive, maskable)', () {
+      final result = fitIntoCanvas(
+        _solid(100, 100),
+        canvas: 300,
+        box: 200,
+        background: 0xFF2563EB,
+      );
+
+      expect(result.numChannels, 3); // tanpa kanal transparan
+      final corner = result.getPixel(0, 0);
+      expect([corner.r, corner.g, corner.b], [0x25, 0x63, 0xEB]);
+      final center = result.getPixel(150, 150);
+      expect([center.r, center.g, center.b], [255, 0, 0]);
+    });
+
     test('logo kecil diperbesar sampai memenuhi kotak', () {
       final result = fitIntoCanvas(_solid(20, 20), canvas: 96, box: 96);
 

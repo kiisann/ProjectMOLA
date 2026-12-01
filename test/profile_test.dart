@@ -121,7 +121,7 @@ Future<void> tapVisible(WidgetTester tester, Finder finder) async {
 void main() {
   setUp(() {
     PackageInfo.setMockInitialValues(
-      appName: 'Mola Store',
+      appName: 'BFF Store',
       packageName: 'project_mola',
       version: '1.0.0',
       buildNumber: '1',

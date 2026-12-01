@@ -4,7 +4,7 @@
          backup tidak bisa didekripsi. -->
     <application
         android:allowBackup="false"
-        android:label="project_mola"
+        android:label="BFF Store"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

@@ -1,11 +1,11 @@
 {
-    "name": "project_mola",
-    "short_name": "project_mola",
+    "name": "BFF Store",
+    "short_name": "BFF Store",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#FFFFFF",
+    "theme_color": "#2563EB",
+    "description": "BFF Store, aplikasi belanja online.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

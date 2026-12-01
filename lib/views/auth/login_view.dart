@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/config/app_config.dart';
 import '../../core/utils/validators.dart';
 import '../../repositories/auth_repository.dart';
 import '../../viewmodels/login_view_model.dart';
@@ -83,7 +84,7 @@ class _LoginFormState extends State<_LoginForm> {
                   children: [
                     const Center(child: AppLogo(size: 72)),
                     Text(
-                      'Mola Store',
+                      AppConfig.appName,
                       style: theme.textTheme.headlineMedium,
                       textAlign: .center,
                     ),

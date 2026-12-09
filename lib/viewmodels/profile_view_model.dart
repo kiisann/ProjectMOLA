@@ -42,14 +42,22 @@ class ProfileViewModel extends BaseViewModel {
     notifyListeners();
   }
 
-  Future<bool> uploadAvatar(Uint8List bytes) => _avatarTask(() async {
-    final format = ImageFormat.detect(bytes);
-    if (format == null) {
-      throw const ApiException('Format foto harus JPG, PNG, atau WEBP.');
+  /// Memeriksa format dan ukuran foto sebelum ditampilkan di pratinjau atau
+  /// diunggah. Mengembalikan pesan error bila tidak valid, atau `null` bila sah.
+  String? validateAvatar(Uint8List bytes) {
+    if (ImageFormat.detect(bytes) == null) {
+      return 'Format foto harus JPG, PNG, atau WEBP.';
     }
     if (bytes.length > maxAvatarBytes) {
-      throw const ApiException('Ukuran foto maksimal 2 MB.');
+      return 'Ukuran foto maksimal 2 MB.';
     }
+    return null;
+  }
+
+  Future<bool> uploadAvatar(Uint8List bytes) => _avatarTask(() async {
+    final error = validateAvatar(bytes);
+    if (error != null) throw ApiException(error);
+    final format = ImageFormat.detect(bytes)!;
     return _repository.uploadAvatar(bytes, format);
   });
 

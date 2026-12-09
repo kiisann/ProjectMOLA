@@ -16,10 +16,14 @@ import '../widgets/message_banner.dart';
 import '../widgets/user_avatar.dart';
 import 'edit_profile_view.dart';
 
+typedef AvatarPicker = Future<Uint8List?> Function(ImageSource source);
+
 /// Tab Profil: ajakan masuk untuk tamu, atau data akun, data diri, foto profil,
 /// dan logout untuk pengguna yang sudah login.
 class ProfileView extends StatelessWidget {
-  const ProfileView({super.key});
+  const ProfileView({super.key, this.pickAvatar});
+
+  final AvatarPicker? pickAvatar;
 
   @override
   Widget build(BuildContext context) {
@@ -35,7 +39,7 @@ class ProfileView extends StatelessWidget {
         repository: context.read<ProfileRepository>(),
         authRepository: context.read<AuthRepository>(),
       )..load(),
-      child: const _ProfileContent(),
+      child: _ProfileContent(pickAvatar: pickAvatar),
     );
   }
 }
@@ -65,8 +69,12 @@ class _GuestProfileView extends StatelessWidget {
 
 enum _AvatarAction { camera, gallery, delete }
 
+enum _AvatarPreviewAction { confirm, repick, cancel }
+
 class _ProfileContent extends StatelessWidget {
-  const _ProfileContent();
+  const _ProfileContent({this.pickAvatar});
+
+  final AvatarPicker? pickAvatar;
 
   void _showMessage(BuildContext context, String message) {
     ScaffoldMessenger.of(context)
@@ -140,30 +148,66 @@ class _ProfileContent extends StatelessWidget {
 
   Future<void> _pickAndUpload(BuildContext context, ImageSource source) async {
     final viewModel = context.read<ProfileViewModel>();
-    final XFile? file;
-    try {
-      // Dikecilkan dulu supaya tidak melewati batas 2 MB.
-      file = await ImagePicker().pickImage(
-        source: source,
-        maxWidth: 1024,
-        maxHeight: 1024,
-        imageQuality: 85,
-      );
-    } on PlatformException {
-      if (context.mounted) {
-        _showMessage(context, 'Tidak bisa membuka kamera atau galeri.');
+    final Uint8List? bytes;
+    if (pickAvatar != null) {
+      bytes = await pickAvatar!(source);
+    } else {
+      final XFile? file;
+      try {
+        // Dikecilkan dulu supaya tidak melewati batas 2 MB.
+        file = await ImagePicker().pickImage(
+          source: source,
+          maxWidth: 1024,
+          maxHeight: 1024,
+          imageQuality: 85,
+        );
+      } on PlatformException {
+        if (context.mounted) {
+          _showMessage(context, 'Tidak bisa membuka kamera atau galeri.');
+        }
+        return;
       }
+      bytes = file == null ? null : await file.readAsBytes();
+    }
+    if (bytes == null || !context.mounted) return;
+
+    final validationError = viewModel.validateAvatar(bytes);
+    if (validationError != null) {
+      _showMessage(context, validationError);
       return;
     }
-    if (file == null) return;
 
-    final success = await viewModel.uploadAvatar(await file.readAsBytes());
+    final action = await _confirmAvatarPreview(context, bytes);
+    if (!context.mounted) return;
+    if (action == _AvatarPreviewAction.repick) {
+      await _changeAvatar(context);
+      return;
+    }
+    if (action != _AvatarPreviewAction.confirm) return;
+
+    final success = await viewModel.uploadAvatar(bytes);
     if (!context.mounted) return;
     _showMessage(
       context,
       success
           ? 'Foto profil berhasil diperbarui.'
           : viewModel.errorMessage ?? 'Gagal mengunggah foto.',
+    );
+  }
+
+  Future<_AvatarPreviewAction?> _confirmAvatarPreview(
+    BuildContext context,
+    Uint8List bytes,
+  ) {
+    return showModalBottomSheet<_AvatarPreviewAction>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => _AvatarPreviewSheet(bytes: bytes),
     );
   }
 
@@ -547,6 +591,140 @@ class _Section extends StatelessWidget {
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+class _AvatarPreviewSheet extends StatelessWidget {
+  const _AvatarPreviewSheet({required this.bytes});
+
+  final Uint8List bytes;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final maxHeight = MediaQuery.sizeOf(context).height * 0.85;
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: maxHeight),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            margin: const EdgeInsets.only(top: 10),
+            width: 40,
+            height: 4,
+            decoration: BoxDecoration(
+              color: AppColors.border,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 12, 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Pratinjau Foto Profil',
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+                IconButton.filledTonal(
+                  tooltip: 'Tutup',
+                  style: IconButton.styleFrom(
+                    backgroundColor: AppColors.surfaceMuted,
+                    foregroundColor: AppColors.textSecondary,
+                  ),
+                  icon: const Icon(Icons.close_rounded, size: 20),
+                  onPressed: () =>
+                      Navigator.pop(context, _AvatarPreviewAction.cancel),
+                ),
+              ],
+            ),
+          ),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 16,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: AppColors.surface,
+                      border: Border.all(color: AppColors.border),
+                      boxShadow: AppColors.softShadow,
+                    ),
+                    child: SizedBox.square(
+                      dimension: 180,
+                      child: ClipOval(
+                        child: Image.memory(
+                          bytes,
+                          key: const Key('avatar_preview_image'),
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => const ColoredBox(
+                            color: AppColors.surfaceMuted,
+                            child: Center(
+                              child: Icon(
+                                Icons.broken_image_outlined,
+                                size: 48,
+                                color: AppColors.textHint,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Text(
+                    'Begini tampilan foto profilmu nanti.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: () =>
+                        Navigator.pop(context, _AvatarPreviewAction.repick),
+                    icon: const Icon(Icons.photo_library_outlined, size: 18),
+                    label: const Text('Pilih foto lain'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              8,
+              20,
+              16 + MediaQuery.paddingOf(context).bottom,
+            ),
+            child: Row(
+              spacing: 12,
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () =>
+                        Navigator.pop(context, _AvatarPreviewAction.cancel),
+                    child: const Text('Batal'),
+                  ),
+                ),
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: () =>
+                        Navigator.pop(context, _AvatarPreviewAction.confirm),
+                    icon: const Icon(Icons.check_rounded, size: 20),
+                    label: const Text('Gunakan Foto'),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );

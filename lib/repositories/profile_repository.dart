@@ -14,7 +14,9 @@ import 'auth_repository.dart';
 /// Profil terakhir disimpan di [current] sehingga tampilan lain (misalnya
 /// avatar di header katalog) ikut berubah saat foto atau data diperbarui.
 class ProfileRepository extends ChangeNotifier {
-  ProfileRepository({required this._service, required this._authRepository});
+  ProfileRepository({required this._service, required this._authRepository}) {
+    _authRepository.addListener(_syncWithAuth);
+  }
 
   final ProfileService _service;
   final AuthRepository _authRepository;
@@ -99,5 +101,19 @@ class ProfileRepository extends ChangeNotifier {
     _current = result;
     notifyListeners();
     return result;
+  }
+
+  void _syncWithAuth() {
+    final current = _current;
+    if (current != null && current.user.id != _authRepository.currentUser?.id) {
+      _current = null;
+      notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    _authRepository.removeListener(_syncWithAuth);
+    super.dispose();
   }
 }

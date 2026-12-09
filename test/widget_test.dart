@@ -1,5 +1,5 @@
-// Tes alur autentikasi. Server dan penyimpanan diganti tiruan, jadi tidak
-// butuh internet dan tidak membuat data di server.
+// Tes alur autentikasi dan katalog tamu. Server dan penyimpanan diganti
+// tiruan, jadi tidak butuh internet dan tidak membuat data di server.
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,6 +19,78 @@ const loginOk = (
     'data': {'user': user, 'token': '14|abc', 'token_type': 'Bearer'},
   },
 );
+
+const _categories = [
+  {
+    'id': 1,
+    'name': 'Elektronik',
+    'slug': 'elektronik',
+    'description': 'Produk elektronik',
+    'image': null,
+    'is_active': true,
+  },
+];
+
+const _product = {
+  'id': 1,
+  'category': {'id': 1, 'name': 'Elektronik', 'slug': 'elektronik'},
+  'name': 'Laptop Asus',
+  'slug': 'laptop-asus',
+  'sku': 'SKU-0001',
+  'description': 'Laptop kerja ringan.',
+  'price': '7500000.00',
+  'stock': 10,
+  'weight': '1200.00',
+  'image': null,
+  'image_url': null,
+  'is_active': true,
+};
+
+FakeReply catalogReply(RequestOptions request) {
+  if (request.path == '/categories') {
+    return (
+      200,
+      {
+        'success': true,
+        'data': _categories,
+        'pagination': {
+          'current_page': 1,
+          'per_page': 10,
+          'total': 1,
+          'last_page': 1,
+        },
+      },
+    );
+  }
+  if (request.path == '/products') {
+    return (
+      200,
+      {
+        'success': true,
+        'data': [_product],
+        'pagination': {
+          'current_page': 1,
+          'per_page': 10,
+          'total': 1,
+          'last_page': 1,
+        },
+      },
+    );
+  }
+  if (request.path == '/products/1') {
+    return (200, {'success': true, 'data': _product});
+  }
+  if (request.path == '/profile') {
+    return (
+      200,
+      {
+        'success': true,
+        'data': {'user': user},
+      },
+    );
+  }
+  return (404, {'success': false, 'message': 'Not found'});
+}
 
 Future<void> pumpApp(
   WidgetTester tester,
@@ -52,6 +124,12 @@ Future<void> tapButton(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> openLoginFromProfile(WidgetTester tester) async {
+  await tester.tap(find.text('Profil'));
+  await tester.pumpAndSettle();
+  await tapButton(tester, 'Masuk');
+}
+
 void main() {
   setUp(() {
     PackageInfo.setMockInitialValues(
@@ -64,63 +142,71 @@ void main() {
   });
 
   testWidgets('input kosong ditolak tanpa mengirim request', (tester) async {
-    final server = FakeServer((_) => loginOk);
+    final server = FakeServer((request) {
+      if (request.path == '/login') return loginOk;
+      return catalogReply(request);
+    });
     await pumpApp(tester, server, FakeTokenStorage());
+    await openLoginFromProfile(tester);
+    final requestsBefore = server.requests.length;
 
     await tapButton(tester, 'Masuk');
 
     expect(find.text('Email wajib diisi.'), findsOneWidget);
     expect(find.text('Password wajib diisi.'), findsOneWidget);
-    expect(server.requests, isEmpty);
+    expect(server.requests.length, requestsBefore);
   });
 
-  testWidgets('login lalu logout', (tester) async {
+  testWidgets('login dari profil lalu logout', (tester) async {
     final storage = FakeTokenStorage();
-    final server = FakeServer(
-      (request) => request.path == '/login'
-          ? loginOk
-          : (200, {'success': true, 'message': 'Logout berhasil.'}),
-    );
+    final server = FakeServer((request) {
+      if (request.path == '/login') return loginOk;
+      if (request.path == '/logout') {
+        return (200, {'success': true, 'message': 'Logout berhasil.'});
+      }
+      return catalogReply(request);
+    });
     await pumpApp(tester, server, storage);
+    await openLoginFromProfile(tester);
 
     await fill(tester, 'login_email', ' budi@example.com ');
     await fill(tester, 'login_password', 'password123');
     await tapButton(tester, 'Masuk');
 
-    expect(find.text('Katalog Produk'), findsOneWidget);
+    expect(nameOnProfile(tester), 'Budi Santoso');
     expect(storage.token, '14|abc');
     expect(server.requests.where((r) => r.path == '/login').single.data, {
       'email': 'budi@example.com',
       'password': 'password123',
     });
 
-    await tester.tap(find.text('Profil'));
-    await tester.pumpAndSettle();
-    expect(nameOnProfile(tester), 'Budi Santoso');
-
     await tester.tap(find.byTooltip('Logout'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Masuk ke akunmu'), findsOneWidget);
+    expect(find.text('Belum masuk akun'), findsOneWidget);
     expect(storage.token, isNull);
     expect(server.requests.last.headers['Authorization'], 'Bearer 14|abc');
   });
 
   testWidgets('error server tampil, lalu bisa dicoba lagi', (tester) async {
     var attempts = 0;
-    final server = FakeServer((_) {
-      if (++attempts > 1) return loginOk;
-      return (
-        422,
-        {
-          'message': 'Email atau password tidak sesuai.',
-          'errors': {
-            'email': ['Email atau password tidak sesuai.'],
+    final server = FakeServer((request) {
+      if (request.path == '/login') {
+        if (++attempts > 1) return loginOk;
+        return (
+          422,
+          {
+            'message': 'Email atau password tidak sesuai.',
+            'errors': {
+              'email': ['Email atau password tidak sesuai.'],
+            },
           },
-        },
-      );
+        );
+      }
+      return catalogReply(request);
     });
     await pumpApp(tester, server, FakeTokenStorage());
+    await openLoginFromProfile(tester);
 
     await fill(tester, 'login_email', 'budi@example.com');
     await fill(tester, 'login_password', 'salah');
@@ -132,15 +218,16 @@ void main() {
     expect(find.text('Email atau password tidak sesuai.'), findsNothing);
     await tapButton(tester, 'Masuk');
 
-    expect(find.text('Katalog Produk'), findsOneWidget);
-    await tester.tap(find.text('Profil'));
-    await tester.pumpAndSettle();
     expect(nameOnProfile(tester), 'Budi Santoso');
   });
 
   testWidgets('register kembali ke login dengan email terisi', (tester) async {
-    final server = FakeServer((_) => (201, {'success': true}));
+    final server = FakeServer((request) {
+      if (request.path == '/register') return (201, {'success': true});
+      return catalogReply(request);
+    });
     await pumpApp(tester, server, FakeTokenStorage());
+    await openLoginFromProfile(tester);
 
     await tester.tap(find.text('Belum punya akun? Daftar'));
     await tester.pumpAndSettle();
@@ -152,7 +239,7 @@ void main() {
 
     expect(find.text('Registrasi berhasil. Silakan login.'), findsOneWidget);
     expect(find.text('budi@example.com'), findsOneWidget);
-    expect(server.requests.single.data, {
+    expect(server.requests.where((r) => r.path == '/register').single.data, {
       'name': 'Budi Santoso',
       'email': 'budi@example.com',
       'password': 'password123',
@@ -160,30 +247,43 @@ void main() {
     });
   });
 
-  testWidgets('token tersimpan langsung masuk', (tester) async {
-    final server = FakeServer(
-      (_) => (
-        200,
-        {
-          'success': true,
-          'data': {'user': user},
-        },
-      ),
-    );
+  testWidgets('token tersimpan langsung masuk dalam keadaan login', (
+    tester,
+  ) async {
+    final server = FakeServer(catalogReply);
     await pumpApp(tester, server, FakeTokenStorage('14|abc'));
 
     expect(find.text('Katalog Produk'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byTooltip('Buka profil'),
+        matching: find.text('B'),
+      ),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Profil'));
     await tester.pumpAndSettle();
     expect(nameOnProfile(tester), 'Budi Santoso');
   });
 
-  testWidgets('token ditolak kembali ke login', (tester) async {
+  testWidgets('token ditolak tetap masuk katalog sebagai tamu', (tester) async {
     final storage = FakeTokenStorage('lama');
-    final server = FakeServer((_) => (401, {'message': 'Unauthenticated.'}));
+    final server = FakeServer((request) {
+      if (request.path == '/profile') {
+        return (401, {'message': 'Unauthenticated.'});
+      }
+      return catalogReply(request);
+    });
     await pumpApp(tester, server, storage);
 
-    expect(find.text('Masuk ke akunmu'), findsOneWidget);
+    expect(find.text('Katalog Produk'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byTooltip('Buka profil'),
+        matching: find.byIcon(Icons.person_outline_rounded),
+      ),
+      findsOneWidget,
+    );
     expect(storage.token, isNull);
   });
 
@@ -191,15 +291,7 @@ void main() {
     var online = false;
     final storage = FakeTokenStorage('14|abc');
     final server = FakeServer(
-      (_) => online
-          ? (
-              200,
-              {
-                'success': true,
-                'data': {'user': user},
-              },
-            )
-          : null,
+      (request) => online ? catalogReply(request) : null,
     );
     await pumpApp(tester, server, storage);
 
@@ -215,8 +307,10 @@ void main() {
     expect(nameOnProfile(tester), 'Budi Santoso');
   });
 
-  testWidgets('splash menampilkan versi lalu pindah ke login', (tester) async {
-    final server = FakeServer((_) => loginOk);
+  testWidgets('splash menampilkan versi lalu langsung pindah ke katalog', (
+    tester,
+  ) async {
+    final server = FakeServer(catalogReply);
     await tester.pumpWidget(
       MyApp(
         tokenStorage: FakeTokenStorage(),
@@ -228,7 +322,7 @@ void main() {
     expect(find.text(AppConfig.appName), findsOneWidget);
     expect(find.text('Versi 1.0.0'), findsOneWidget);
     expect(find.textContaining('Memeriksa'), findsNothing);
-    expect(find.text('Masuk ke akunmu'), findsNothing);
+    expect(find.text('Katalog Produk'), findsNothing);
 
     // Logo berada di tengah layar secara horizontal.
     final screenCenter = tester.getCenter(find.byType(Scaffold)).dx;
@@ -242,23 +336,22 @@ void main() {
     );
 
     await tester.pumpAndSettle();
-    expect(find.text('Masuk ke akunmu'), findsOneWidget);
+    expect(find.text('Katalog Produk'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byTooltip('Buka profil'),
+        matching: find.byIcon(Icons.person_outline_rounded),
+      ),
+      findsOneWidget,
+    );
     // Tanpa token, sesi tidak perlu diperiksa ke server.
-    expect(server.requests, isEmpty);
+    expect(server.requests.where((r) => r.path == '/profile'), isEmpty);
   });
 
   testWidgets('versi terlalu lama diminta update tanpa cek sesi', (
     tester,
   ) async {
-    final server = FakeServer(
-      (_) => (
-        200,
-        {
-          'success': true,
-          'data': {'user': user},
-        },
-      ),
-    );
+    final server = FakeServer(catalogReply);
     await pumpApp(
       tester,
       server,
@@ -272,26 +365,155 @@ void main() {
     expect(server.requests, isEmpty);
   });
 
-  testWidgets('versi yang memenuhi batas minimum boleh lanjut', (tester) async {
+  testWidgets('versi yang memenuhi batas minimum boleh lanjut ke katalog', (
+    tester,
+  ) async {
     await pumpApp(
       tester,
-      FakeServer((_) => loginOk),
+      FakeServer(catalogReply),
       FakeTokenStorage(),
       minAppVersion: '1.0.0',
     );
 
-    expect(find.text('Masuk ke akunmu'), findsOneWidget);
+    expect(find.text('Katalog Produk'), findsOneWidget);
   });
 
-  testWidgets('tanpa internet bisa keluar ke halaman login', (tester) async {
+  testWidgets('tanpa internet bisa keluar dan lanjut sebagai tamu', (
+    tester,
+  ) async {
+    var failProfile = true;
     final storage = FakeTokenStorage('14|abc');
-    await pumpApp(tester, FakeServer((_) => null), storage);
+    final server = FakeServer((request) {
+      if (failProfile) return null;
+      return catalogReply(request);
+    });
+    await pumpApp(tester, server, storage);
 
     expect(find.text('Coba lagi'), findsOneWidget);
+    failProfile = false;
     await tester.tap(find.text('Keluar'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Masuk ke akunmu'), findsOneWidget);
+    expect(find.text('Katalog Produk'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byTooltip('Buka profil'),
+        matching: find.byIcon(Icons.person_outline_rounded),
+      ),
+      findsOneWidget,
+    );
     expect(storage.token, isNull);
   });
+
+  testWidgets(
+    'tamu tambah ke keranjang diarahkan login lalu aksi dilanjutkan',
+    (tester) async {
+      final storage = FakeTokenStorage();
+      final server = FakeServer((request) {
+        if (request.path == '/login') return loginOk;
+        return catalogReply(request);
+      });
+      await pumpApp(tester, server, storage);
+
+      await tester.tap(find.text('Laptop Asus'));
+      await tester.pumpAndSettle();
+      expect(find.text('Detail Produk'), findsOneWidget);
+
+      await tapButton(tester, 'Tambah ke Keranjang');
+
+      expect(find.text('Masuk ke akunmu'), findsOneWidget);
+      expect(
+        find.text('Masuk dulu untuk menambahkan produk ke keranjang.'),
+        findsOneWidget,
+      );
+
+      await fill(tester, 'login_email', 'budi@example.com');
+      await fill(tester, 'login_password', 'password123');
+      await tapButton(tester, 'Masuk');
+
+      expect(find.text('Detail Produk'), findsNothing);
+      expect(
+        find.text('Fitur keranjang belanja akan ditambahkan berikutnya.'),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byTooltip('Buka profil'),
+          matching: find.text('B'),
+        ),
+        findsOneWidget,
+      );
+      expect(storage.token, '14|abc');
+    },
+  );
+
+  testWidgets(
+    'tamu batal login saat tambah ke keranjang kembali ke detail produk',
+    (tester) async {
+      final storage = FakeTokenStorage();
+      final server = FakeServer(catalogReply);
+      await pumpApp(tester, server, storage);
+
+      await tester.tap(find.text('Laptop Asus'));
+      await tester.pumpAndSettle();
+      await tapButton(tester, 'Tambah ke Keranjang');
+
+      expect(find.text('Masuk ke akunmu'), findsOneWidget);
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Detail Produk'), findsOneWidget);
+      expect(
+        find.text('Fitur keranjang belanja akan ditambahkan berikutnya.'),
+        findsNothing,
+      );
+      expect(storage.token, isNull);
+    },
+  );
+
+  testWidgets(
+    'pengguna sudah login langsung tambah ke keranjang tanpa login',
+    (tester) async {
+      final server = FakeServer(catalogReply);
+      await pumpApp(tester, server, FakeTokenStorage('14|abc'));
+
+      await tester.tap(find.text('Laptop Asus'));
+      await tester.pumpAndSettle();
+      await tapButton(tester, 'Tambah ke Keranjang');
+
+      expect(find.text('Masuk ke akunmu'), findsNothing);
+      expect(find.text('Detail Produk'), findsNothing);
+      expect(
+        find.text('Fitur keranjang belanja akan ditambahkan berikutnya.'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'tab keranjang menampilkan ajakan login untuk tamu lalu berubah setelah login',
+    (tester) async {
+      final server = FakeServer((request) {
+        if (request.path == '/login') return loginOk;
+        return catalogReply(request);
+      });
+      await pumpApp(tester, server, FakeTokenStorage());
+
+      await tester.tap(find.text('Keranjang'));
+      await tester.pumpAndSettle();
+      expect(find.text('Masuk untuk lihat keranjang'), findsOneWidget);
+
+      await tapButton(tester, 'Masuk');
+      expect(
+        find.text('Masuk dulu untuk melihat keranjang belanjamu.'),
+        findsOneWidget,
+      );
+
+      await fill(tester, 'login_email', 'budi@example.com');
+      await fill(tester, 'login_password', 'password123');
+      await tapButton(tester, 'Masuk');
+
+      expect(find.text('Keranjang masih kosong'), findsOneWidget);
+    },
+  );
 }

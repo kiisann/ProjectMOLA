@@ -9,23 +9,56 @@ import '../../models/profile.dart';
 import '../../repositories/auth_repository.dart';
 import '../../repositories/profile_repository.dart';
 import '../../viewmodels/profile_view_model.dart';
+import '../auth/login_view.dart';
 import '../widgets/brand_backdrop.dart';
+import '../widgets/empty_state.dart';
 import '../widgets/message_banner.dart';
 import '../widgets/user_avatar.dart';
 import 'edit_profile_view.dart';
 
-/// Tab Profil: data akun, data diri, foto profil, dan logout.
+/// Tab Profil: ajakan masuk untuk tamu, atau data akun, data diri, foto profil,
+/// dan logout untuk pengguna yang sudah login.
 class ProfileView extends StatelessWidget {
   const ProfileView({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final userId = context.select<AuthRepository, int?>(
+      (auth) => auth.currentUser?.id,
+    );
+    if (userId == null) {
+      return const _GuestProfileView();
+    }
     return ChangeNotifierProvider(
+      key: ValueKey(userId),
       create: (context) => ProfileViewModel(
         repository: context.read<ProfileRepository>(),
         authRepository: context.read<AuthRepository>(),
       )..load(),
       child: const _ProfileContent(),
+    );
+  }
+}
+
+class _GuestProfileView extends StatelessWidget {
+  const _GuestProfileView();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Profil')),
+      body: EmptyState(
+        icon: Icons.person_outline_rounded,
+        title: 'Belum masuk akun',
+        message:
+            'Masuk untuk melihat profil, mengelola alamat, dan menambahkan '
+            'produk ke keranjang.',
+        action: FilledButton.icon(
+          onPressed: () => LoginView.open(context),
+          icon: const Icon(Icons.login_rounded),
+          label: const Text('Masuk'),
+        ),
+      ),
     );
   }
 }

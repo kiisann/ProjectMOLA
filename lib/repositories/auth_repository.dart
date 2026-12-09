@@ -18,6 +18,8 @@ class AuthRepository extends ChangeNotifier {
   /// Null bila belum login.
   User? get currentUser => _currentUser;
 
+  bool get isLoggedIn => _currentUser != null;
+
   /// Membuat akun baru. API tidak mengembalikan token, jadi pengguna tetap
   /// harus login setelahnya.
   Future<void> register({

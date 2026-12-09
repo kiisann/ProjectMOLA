@@ -6,6 +6,7 @@ import '../../core/utils/formatters.dart';
 import '../../models/product.dart';
 import '../../repositories/catalog_repository.dart';
 import '../../viewmodels/product_detail_view_model.dart';
+import '../auth/login_view.dart';
 import '../widgets/message_banner.dart';
 import '../widgets/product_image.dart';
 
@@ -31,6 +32,26 @@ Future<void> showProductDetailSheet(BuildContext context, Product product) {
 
 class _ProductDetailSheet extends StatelessWidget {
   const _ProductDetailSheet();
+
+  Future<void> _addToCart(BuildContext context) async {
+    final loggedIn = await LoginView.ensureLoggedIn(
+      context,
+      subtitle: 'Masuk dulu untuk menambahkan produk ke keranjang.',
+    );
+    if (!loggedIn || !context.mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    Navigator.of(context).pop();
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Fitur keranjang belanja akan ditambahkan berikutnya.',
+          ),
+        ),
+      );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -222,16 +243,7 @@ class _ProductDetailSheet extends StatelessWidget {
                 height: 54,
                 child: FilledButton.icon(
                   onPressed: product.isAvailable
-                      ? () {
-                          Navigator.of(context).pop();
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'Fitur keranjang belanja akan ditambahkan berikutnya.',
-                              ),
-                            ),
-                          );
-                        }
+                      ? () => _addToCart(context)
                       : null,
                   icon: const Icon(Icons.shopping_cart_outlined, size: 20),
                   label: const Text('Tambah ke Keranjang'),

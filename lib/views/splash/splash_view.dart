@@ -6,11 +6,11 @@ import '../../core/theme/app_theme.dart';
 import '../../repositories/auth_repository.dart';
 import '../../repositories/version_repository.dart';
 import '../../viewmodels/splash_view_model.dart';
-import '../auth/auth_gate.dart';
+import '../home/home_view.dart';
 import '../widgets/app_logo.dart';
 
 /// Halaman pertama saat aplikasi dibuka. Memeriksa versi aplikasi dan sesi
-/// login, lalu pindah ke `AuthGate`.
+/// login, lalu pindah ke `HomeView`.
 class SplashView extends StatelessWidget {
   const SplashView({super.key});
 
@@ -56,7 +56,7 @@ class _SplashContentState extends State<_SplashContent> {
     Navigator.of(context).pushReplacement(
       PageRouteBuilder<void>(
         transitionDuration: const Duration(milliseconds: 400),
-        pageBuilder: (_, _, _) => const AuthGate(),
+        pageBuilder: (_, _, _) => const HomeView(),
         transitionsBuilder: (_, animation, _, child) =>
             FadeTransition(opacity: animation, child: child),
       ),

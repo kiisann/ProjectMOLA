@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:project_mola/app.dart';
 import 'package:project_mola/core/config/api_config.dart';
@@ -15,6 +16,8 @@ import 'package:project_mola/repositories/profile_repository.dart';
 import 'package:project_mola/services/auth_service.dart';
 import 'package:project_mola/services/profile_service.dart';
 import 'package:project_mola/viewmodels/profile_view_model.dart';
+import 'package:project_mola/views/profile/profile_view.dart';
+import 'package:provider/provider.dart';
 
 import 'helpers/fakes.dart';
 
@@ -371,6 +374,144 @@ void main() {
         viewModel.profile.avatarUrl,
         'https://mola.forloop.my.id/storage/avatars/baru.jpg',
       );
+    });
+  });
+
+  group('pratinjau foto profil', () {
+    late Uint8List validPng;
+
+    setUp(() {
+      validPng = Uint8List.fromList(
+        img.encodePng(img.Image(width: 4, height: 4)),
+      );
+    });
+
+    Future<void> openProfileWithPicker(
+      WidgetTester tester,
+      ProfileServer server,
+      AvatarPicker pickAvatar,
+    ) async {
+      final storage = FakeTokenStorage('14|abc');
+      final api = ApiClient(
+        tokenStorage: storage,
+        dio: Dio()..httpClientAdapter = server.fake,
+      );
+      final auth = AuthRepository(
+        service: AuthService(api),
+        tokenStorage: storage,
+      );
+      await auth.restoreSession();
+      final profileRepo = ProfileRepository(
+        service: ProfileService(api),
+        authRepository: auth,
+      );
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: auth),
+            ChangeNotifierProvider.value(value: profileRepo),
+          ],
+          child: MaterialApp(home: ProfileView(pickAvatar: pickAvatar)),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Iterable<RequestOptions> avatarUploads(ProfileServer server) =>
+        server.fake.requests.where(
+          (r) => r.method == 'POST' && r.path == '/profile/avatar',
+        );
+
+    testWidgets('menampilkan pratinjau dulu dan Batal tidak mengunggah foto', (
+      tester,
+    ) async {
+      final server = ProfileServer();
+      await openProfileWithPicker(tester, server, (_) async => validPng);
+
+      await tester.tap(find.byTooltip('Ubah foto profil'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pilih dari galeri'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Pratinjau Foto Profil'), findsOneWidget);
+      expect(find.byKey(const Key('avatar_preview_image')), findsOneWidget);
+      expect(avatarUploads(server), isEmpty);
+
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Batal'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Pratinjau Foto Profil'), findsNothing);
+      expect(avatarUploads(server), isEmpty);
+    });
+
+    testWidgets('konfirmasi pratinjau mengunggah foto dan memperbarui profil', (
+      tester,
+    ) async {
+      final server = ProfileServer();
+      await openProfileWithPicker(tester, server, (_) async => validPng);
+
+      await tester.tap(find.byTooltip('Ubah foto profil'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pilih dari galeri'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Pratinjau Foto Profil'), findsOneWidget);
+      await tester.tap(find.text('Gunakan Foto'));
+      await tester.pumpAndSettle();
+
+      expect(avatarUploads(server), hasLength(1));
+      expect(find.text('Foto profil berhasil diperbarui.'), findsOneWidget);
+    });
+
+    testWidgets('pilih foto lain membuka ulang pilihan tanpa mengunggah', (
+      tester,
+    ) async {
+      final server = ProfileServer();
+      var pickCount = 0;
+      await openProfileWithPicker(tester, server, (_) async {
+        pickCount++;
+        return validPng;
+      });
+
+      await tester.tap(find.byTooltip('Ubah foto profil'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pilih dari galeri'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Pilih foto lain'));
+      await tester.pumpAndSettle();
+
+      expect(avatarUploads(server), isEmpty);
+      expect(find.text('Pilih dari galeri'), findsOneWidget);
+
+      await tester.tap(find.text('Pilih dari galeri'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Gunakan Foto'));
+      await tester.pumpAndSettle();
+
+      expect(pickCount, 2);
+      expect(avatarUploads(server), hasLength(1));
+    });
+
+    testWidgets('file tidak valid ditolak sebelum pratinjau tampil', (
+      tester,
+    ) async {
+      final server = ProfileServer();
+      final invalidGif = Uint8List.fromList('GIF89a'.codeUnits);
+      await openProfileWithPicker(tester, server, (_) async => invalidGif);
+
+      await tester.tap(find.byTooltip('Ubah foto profil'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pilih dari galeri'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Pratinjau Foto Profil'), findsNothing);
+      expect(
+        find.text('Format foto harus JPG, PNG, atau WEBP.'),
+        findsOneWidget,
+      );
+      expect(avatarUploads(server), isEmpty);
     });
   });
 }

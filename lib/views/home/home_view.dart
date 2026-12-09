@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../repositories/auth_repository.dart';
+import '../auth/login_view.dart';
 import '../catalog/catalog_view.dart';
 import '../profile/profile_view.dart';
 import '../widgets/empty_state.dart';
 
-/// Halaman utama setelah login dengan navigasi Produk, Keranjang, dan Profil.
+/// Halaman utama dengan navigasi Produk, Keranjang, dan Profil.
 class HomeView extends StatelessWidget {
   const HomeView({super.key});
 
@@ -82,20 +85,40 @@ class _CartPlaceholderTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isLoggedIn = context.select<AuthRepository, bool>(
+      (auth) => auth.isLoggedIn,
+    );
+
     return Scaffold(
       appBar: AppBar(title: const Text('Keranjang')),
-      body: EmptyState(
-        icon: Icons.shopping_cart_outlined,
-        title: 'Keranjang masih kosong',
-        message:
-            'Fitur keranjang belanja akan segera hadir. Sambil menunggu, '
-            'yuk lihat-lihat produk dulu!',
-        action: FilledButton.icon(
-          onPressed: onShop,
-          icon: const Icon(Icons.storefront_outlined),
-          label: const Text('Mulai Belanja'),
-        ),
-      ),
+      body: isLoggedIn
+          ? EmptyState(
+              icon: Icons.shopping_cart_outlined,
+              title: 'Keranjang masih kosong',
+              message:
+                  'Fitur keranjang belanja akan segera hadir. Sambil menunggu, '
+                  'yuk lihat-lihat produk dulu!',
+              action: FilledButton.icon(
+                onPressed: onShop,
+                icon: const Icon(Icons.storefront_outlined),
+                label: const Text('Mulai Belanja'),
+              ),
+            )
+          : EmptyState(
+              icon: Icons.shopping_cart_outlined,
+              title: 'Masuk untuk lihat keranjang',
+              message:
+                  'Silakan masuk ke akunmu untuk menambahkan dan melihat produk '
+                  'di keranjang belanja.',
+              action: FilledButton.icon(
+                onPressed: () => LoginView.open(
+                  context,
+                  subtitle: 'Masuk dulu untuk melihat keranjang belanjamu.',
+                ),
+                icon: const Icon(Icons.login_rounded),
+                label: const Text('Masuk'),
+              ),
+            ),
     );
   }
 }

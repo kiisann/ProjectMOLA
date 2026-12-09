@@ -110,6 +110,9 @@ class _CatalogBodyState extends State<_CatalogBody> {
     final hasPriceFilter =
         viewModel.minPrice != null || viewModel.maxPrice != null;
     final theme = Theme.of(context);
+    final isLoggedIn = context.select<AuthRepository, bool>(
+      (auth) => auth.isLoggedIn,
+    );
     final userName = context.select<AuthRepository, String?>(
       (auth) => auth.currentUser?.name,
     );
@@ -119,7 +122,8 @@ class _CatalogBodyState extends State<_CatalogBody> {
     );
     final avatar = _HeaderAvatar(
       name: userName ?? '',
-      imageUrl: avatarUrl,
+      isLoggedIn: isLoggedIn,
+      imageUrl: isLoggedIn ? avatarUrl : null,
       onTap: widget.onOpenProfile,
     );
     final canFilter = _searchController.text.trim().isNotEmpty;
@@ -646,9 +650,15 @@ class _Greeting extends StatelessWidget {
 
 /// Foto profil pengguna di header katalog. Diketuk untuk membuka Profil.
 class _HeaderAvatar extends StatelessWidget {
-  const _HeaderAvatar({required this.name, this.imageUrl, this.onTap});
+  const _HeaderAvatar({
+    required this.name,
+    required this.isLoggedIn,
+    this.imageUrl,
+    this.onTap,
+  });
 
   final String name;
+  final bool isLoggedIn;
   final String? imageUrl;
   final VoidCallback? onTap;
 
@@ -664,7 +674,22 @@ class _HeaderAvatar extends StatelessWidget {
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.all(2.5),
-            child: UserAvatar(name: name, imageUrl: imageUrl, radius: 21),
+            child: isLoggedIn
+                ? UserAvatar(name: name, imageUrl: imageUrl, radius: 21)
+                : const SizedBox.square(
+                    dimension: 42,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: AppColors.primarySoft,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.person_outline_rounded,
+                        size: 22,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ),
           ),
         ),
       ),

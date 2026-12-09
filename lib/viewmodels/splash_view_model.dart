@@ -7,7 +7,7 @@ import 'base_view_model.dart';
 enum SplashStep { version, session }
 
 /// Pemeriksaan saat aplikasi dibuka: versi aplikasi dulu, lalu sesi login.
-/// Setelah [isReady] bernilai true, tampilan pindah ke `AuthGate`.
+/// Setelah [isReady] bernilai true, tampilan pindah ke `HomeView`.
 class SplashViewModel extends BaseViewModel {
   SplashViewModel({
     required this._versionRepository,
@@ -43,7 +43,7 @@ class SplashViewModel extends BaseViewModel {
   /// Mengulang pemeriksaan, misalnya setelah koneksi kembali.
   Future<void> retry() => _run(_check);
 
-  /// Menyerah memulihkan sesi: hapus token lalu lanjut ke halaman login.
+  /// Menyerah memulihkan sesi: hapus token lalu lanjut sebagai tamu.
   Future<void> logout() => _run(_authRepository.logout);
 
   Future<void> _check() async {

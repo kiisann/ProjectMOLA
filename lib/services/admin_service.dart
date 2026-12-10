@@ -1,3 +1,5 @@
+import 'package:dio/dio.dart';
+
 import '../core/network/api_client.dart';
 import '../core/network/api_response.dart';
 
@@ -16,11 +18,16 @@ class AdminService {
 
   Future<ApiResponse> deleteCategory(int id) => _api.delete('/categories/$id');
 
-  Future<ApiResponse> createProduct(Map<String, dynamic> data) =>
+  Future<ApiResponse> createProduct(Object data) =>
       _api.post('/products', data: data);
 
   Future<ApiResponse> updateProduct(int id, Map<String, dynamic> data) =>
       _api.put('/products/$id', data: data);
+
+  /// Laravel/PHP hanya mem-parse file multipart pada request POST, sehingga
+  /// update yang membawa foto dikirim sebagai POST dengan `_method: PUT`.
+  Future<ApiResponse> updateProductWithFormData(int id, FormData data) =>
+      _api.post('/products/$id', data: data);
 
   Future<ApiResponse> deleteProduct(int id) => _api.delete('/products/$id');
 

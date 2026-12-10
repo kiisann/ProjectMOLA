@@ -1,4 +1,9 @@
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+
 import '../core/network/api_exception.dart';
+import '../core/utils/image_format.dart';
 import '../models/activity_history.dart';
 import '../models/admin_notification.dart';
 import '../models/category.dart';
@@ -80,18 +85,37 @@ class AdminRepository {
     double weight = 0,
     String? description,
     bool isActive = true,
+    Uint8List? imageBytes,
+    ImageFormat? imageFormat,
   }) async {
-    final response = await _service.createProduct({
-      'category_id': categoryId,
-      'name': name,
-      'slug': slug,
-      'sku': sku,
-      'price': price,
-      'stock': stock,
-      'weight': weight,
-      'description': description,
-      'is_active': isActive,
-    });
+    final Object payload;
+    if (imageBytes != null && imageFormat != null) {
+      payload = FormData.fromMap({
+        'category_id': categoryId,
+        'name': name,
+        'slug': slug,
+        'sku': sku,
+        'price': price,
+        'stock': stock,
+        'weight': weight,
+        'description': ?description,
+        'is_active': isActive ? 1 : 0,
+        'image': _buildImagePart(imageBytes, imageFormat),
+      });
+    } else {
+      payload = {
+        'category_id': categoryId,
+        'name': name,
+        'slug': slug,
+        'sku': sku,
+        'price': price,
+        'stock': stock,
+        'weight': weight,
+        'description': description,
+        'is_active': isActive,
+      };
+    }
+    final response = await _service.createProduct(payload);
     return _parseSingle(response.data, Product.fromJson);
   }
 
@@ -106,20 +130,46 @@ class AdminRepository {
     double weight = 0,
     String? description,
     bool isActive = true,
+    Uint8List? imageBytes,
+    ImageFormat? imageFormat,
   }) async {
-    final response = await _service.updateProduct(id, {
-      'category_id': categoryId,
-      'name': name,
-      'slug': slug,
-      'sku': sku,
-      'price': price,
-      'stock': stock,
-      'weight': weight,
-      'description': description,
-      'is_active': isActive,
-    });
+    final response = (imageBytes != null && imageFormat != null)
+        ? await _service.updateProductWithFormData(
+            id,
+            FormData.fromMap({
+              '_method': 'PUT',
+              'category_id': categoryId,
+              'name': name,
+              'slug': slug,
+              'sku': sku,
+              'price': price,
+              'stock': stock,
+              'weight': weight,
+              'description': description ?? '',
+              'is_active': isActive ? 1 : 0,
+              'image': _buildImagePart(imageBytes, imageFormat),
+            }),
+          )
+        : await _service.updateProduct(id, {
+            'category_id': categoryId,
+            'name': name,
+            'slug': slug,
+            'sku': sku,
+            'price': price,
+            'stock': stock,
+            'weight': weight,
+            'description': description,
+            'is_active': isActive,
+          });
     return _parseSingle(response.data, Product.fromJson);
   }
+
+  MultipartFile _buildImagePart(Uint8List bytes, ImageFormat format) =>
+      MultipartFile.fromBytes(
+        bytes,
+        filename: 'product.${format.extension}',
+        contentType: DioMediaType('image', format.mimeSubtype),
+      );
 
   Future<void> deleteProduct(int id) => _service.deleteProduct(id);
 

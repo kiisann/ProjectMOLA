@@ -1,3 +1,4 @@
+import '../core/config/api_config.dart';
 import 'category.dart';
 
 /// Data produk dari Mola Store API.
@@ -19,6 +20,13 @@ class Product {
 
   factory Product.fromJson(Map<String, dynamic> json) {
     final rawCategory = json['category'];
+    final rawImage = (json['image'] as String?)?.trim();
+    final image = (rawImage == null || rawImage.isEmpty) ? null : rawImage;
+    final rawImageUrl = (json['image_url'] as String?)?.trim();
+    final imageUrl = (rawImageUrl != null && rawImageUrl.isNotEmpty)
+        ? rawImageUrl
+        : (image == null ? null : ApiConfig.storageUrl(image));
+
     return Product(
       id: (json['id'] as num).toInt(),
       category: rawCategory is Map<String, dynamic>
@@ -31,8 +39,8 @@ class Product {
       price: _parseDouble(json['price']),
       stock: (json['stock'] as num?)?.toInt() ?? 0,
       weight: _parseDouble(json['weight']),
-      image: json['image'] as String?,
-      imageUrl: json['image_url'] as String?,
+      image: image,
+      imageUrl: imageUrl,
       isActive: json['is_active'] as bool? ?? true,
     );
   }

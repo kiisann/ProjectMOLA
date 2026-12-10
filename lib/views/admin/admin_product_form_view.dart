@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -8,7 +10,12 @@ import '../../models/product.dart';
 import '../../repositories/admin_repository.dart';
 import '../../viewmodels/admin_products_view_model.dart';
 import '../widgets/message_banner.dart';
+import '../widgets/product_image.dart';
 import '../widgets/submit_button.dart';
+
+typedef ProductImagePicker = Future<Uint8List?> Function(ImageSource source);
+
+enum _ProductImageAction { camera, gallery, clear }
 
 /// Form tambah dan ubah produk untuk admin. Mengembalikan `true` saat tersimpan.
 class AdminProductFormView extends StatelessWidget {
@@ -16,26 +23,37 @@ class AdminProductFormView extends StatelessWidget {
     super.key,
     this.product,
     required this.categories,
+    this.pickImage,
   });
 
   final Product? product;
   final List<Category> categories;
+  final ProductImagePicker? pickImage;
 
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
       create: (context) =>
           AdminProductFormViewModel(context.read<AdminRepository>()),
-      child: _ProductFormBody(product: product, categories: categories),
+      child: _ProductFormBody(
+        product: product,
+        categories: categories,
+        pickImage: pickImage,
+      ),
     );
   }
 }
 
 class _ProductFormBody extends StatefulWidget {
-  const _ProductFormBody({this.product, required this.categories});
+  const _ProductFormBody({
+    this.product,
+    required this.categories,
+    this.pickImage,
+  });
 
   final Product? product;
   final List<Category> categories;
+  final ProductImagePicker? pickImage;
 
   @override
   State<_ProductFormBody> createState() => _ProductFormBodyState();
@@ -63,6 +81,7 @@ class _ProductFormBodyState extends State<_ProductFormBody> {
   late int? _categoryId =
       widget.product?.category?.id ?? widget.categories.firstOrNull?.id;
   late bool _isActive = widget.product?.isActive ?? true;
+  Uint8List? _imageBytes;
 
   bool get _isEdit => widget.product != null;
 
@@ -80,6 +99,92 @@ class _ProductFormBodyState extends State<_ProductFormBody> {
       controller.dispose();
     }
     super.dispose();
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _selectImageSource() async {
+    final action = await showModalBottomSheet<_ProductImageAction>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Ambil foto'),
+              onTap: () => Navigator.pop(context, _ProductImageAction.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Pilih dari galeri'),
+              onTap: () => Navigator.pop(context, _ProductImageAction.gallery),
+            ),
+            if (_imageBytes != null)
+              ListTile(
+                leading: const Icon(
+                  Icons.undo_rounded,
+                  color: AppColors.danger,
+                ),
+                title: const Text(
+                  'Batalkan foto baru',
+                  style: TextStyle(color: AppColors.danger),
+                ),
+                onTap: () => Navigator.pop(context, _ProductImageAction.clear),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (action == null || !mounted) return;
+
+    switch (action) {
+      case _ProductImageAction.camera:
+        await _pickImage(ImageSource.camera);
+      case _ProductImageAction.gallery:
+        await _pickImage(ImageSource.gallery);
+      case _ProductImageAction.clear:
+        setState(() => _imageBytes = null);
+    }
+  }
+
+  Future<void> _pickImage(ImageSource source) async {
+    final viewModel = context.read<AdminProductFormViewModel>();
+    final Uint8List? bytes;
+    if (widget.pickImage != null) {
+      bytes = await widget.pickImage!(source);
+    } else {
+      final XFile? file;
+      try {
+        file = await ImagePicker().pickImage(
+          source: source,
+          maxWidth: 1280,
+          maxHeight: 1280,
+          imageQuality: 85,
+        );
+      } on PlatformException {
+        if (mounted) {
+          _showMessage('Tidak bisa membuka kamera atau galeri.');
+        }
+        return;
+      }
+      bytes = file == null ? null : await file.readAsBytes();
+    }
+    if (bytes == null || !mounted) return;
+
+    final error = viewModel.validateImage(bytes);
+    if (error != null) {
+      _showMessage(error);
+      return;
+    }
+
+    viewModel.clearError();
+    setState(() => _imageBytes = bytes);
   }
 
   Future<void> _submit() async {
@@ -100,6 +205,7 @@ class _ProductFormBodyState extends State<_ProductFormBody> {
       weight: double.tryParse(_weight.text.trim()) ?? 0,
       description: _description.text,
       isActive: _isActive,
+      imageBytes: _imageBytes,
     );
     if (success && mounted) {
       Navigator.of(context).pop(true);
@@ -127,6 +233,15 @@ class _ProductFormBodyState extends State<_ProductFormBody> {
                     if (viewModel.errorMessage != null &&
                         !viewModel.hasFieldErrors)
                       MessageBanner(message: viewModel.errorMessage!),
+                    _ProductImageCard(
+                      imageBytes: _imageBytes,
+                      existingImageUrl: widget.product?.imageUrl,
+                      errorText: viewModel.fieldError('image'),
+                      onPick: viewModel.isLoading ? null : _selectImageSource,
+                      onClearNew: _imageBytes == null || viewModel.isLoading
+                          ? null
+                          : () => setState(() => _imageBytes = null),
+                    ),
                     _FormCard(
                       children: [
                         TextFormField(
@@ -328,6 +443,140 @@ class _FormCard extends StatelessWidget {
           children: children,
         ),
       ),
+    );
+  }
+}
+
+class _ProductImageCard extends StatelessWidget {
+  const _ProductImageCard({
+    required this.imageBytes,
+    required this.existingImageUrl,
+    required this.errorText,
+    required this.onPick,
+    required this.onClearNew,
+  });
+
+  final Uint8List? imageBytes;
+  final String? existingImageUrl;
+  final String? errorText;
+  final VoidCallback? onPick;
+  final VoidCallback? onClearNew;
+
+  bool get _hasPhoto => imageBytes != null || existingImageUrl != null;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return _FormCard(
+      children: [
+        Row(
+          spacing: 8,
+          children: [
+            const Icon(Icons.image_outlined, size: 20, color: AppColors.primary),
+            Expanded(
+              child: Text('Foto Produk', style: theme.textTheme.titleSmall),
+            ),
+            if (imageBytes != null)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppColors.primarySoft,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: const Text(
+                  'Foto baru',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        Container(
+          height: 180,
+          width: double.infinity,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: AppColors.surfaceMuted,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: errorText != null ? AppColors.danger : AppColors.border,
+            ),
+          ),
+          child: imageBytes != null
+              ? Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Image.memory(
+                    imageBytes!,
+                    key: const Key('admin_product_image_preview'),
+                    fit: BoxFit.contain,
+                  ),
+                )
+              : existingImageUrl != null
+              ? Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: ProductImage(
+                    imageUrl: existingImageUrl,
+                    iconSize: 48,
+                  ),
+                )
+              : Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  spacing: 6,
+                  children: [
+                    const Icon(
+                      Icons.add_photo_alternate_outlined,
+                      size: 40,
+                      color: AppColors.textHint,
+                    ),
+                    Text(
+                      'Belum ada foto produk',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: AppColors.textSecondary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      'JPG, PNG, atau WEBP (maks. 2 MB)',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: AppColors.textHint,
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+        if (errorText != null)
+          Text(
+            errorText!,
+            style: theme.textTheme.bodySmall?.copyWith(color: AppColors.danger),
+          ),
+        Row(
+          spacing: 10,
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                key: const Key('admin_product_pick_image'),
+                onPressed: onPick,
+                icon: Icon(
+                  _hasPhoto
+                      ? Icons.photo_camera_outlined
+                      : Icons.upload_rounded,
+                  size: 18,
+                ),
+                label: Text(_hasPhoto ? 'Ganti Foto' : 'Upload Foto'),
+              ),
+            ),
+            if (onClearNew != null)
+              TextButton(
+                onPressed: onClearNew,
+                child: const Text('Batal ganti'),
+              ),
+          ],
+        ),
+      ],
     );
   }
 }

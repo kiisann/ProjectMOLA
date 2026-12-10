@@ -1,8 +1,19 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:project_mola/app.dart';
+import 'package:project_mola/core/network/api_client.dart';
+import 'package:project_mola/repositories/admin_repository.dart';
+import 'package:project_mola/repositories/catalog_repository.dart';
+import 'package:project_mola/services/admin_service.dart';
+import 'package:project_mola/services/catalog_service.dart';
+import 'package:project_mola/views/admin/admin_product_form_view.dart';
+import 'package:project_mola/views/admin/admin_products_view.dart';
+import 'package:provider/provider.dart';
 
 import 'helpers/fakes.dart';
 
@@ -190,8 +201,10 @@ class _AdminFakeServer {
       );
     }
     if (method == 'POST' && path == '/products') {
-      final body = request.data as Map<String, dynamic>;
-      final cat = categories.firstWhere((c) => c['id'] == body['category_id']);
+      final body = _extractProductBody(request.data);
+      final hasImage = _hasImageFile(request.data);
+      final categoryId = _toInt(body['category_id']);
+      final cat = categories.firstWhere((c) => c['id'] == categoryId);
       final created = {
         'id': 3,
         'category': {'id': cat['id'], 'name': cat['name'], 'slug': cat['slug']},
@@ -200,20 +213,23 @@ class _AdminFakeServer {
         'sku': body['sku'],
         'description': body['description'],
         'price': body['price'],
-        'stock': body['stock'],
+        'stock': _toInt(body['stock']),
         'weight': body['weight'] ?? 0,
-        'image': null,
+        'image': hasImage ? 'products/uploaded.png' : null,
         'image_url': null,
-        'is_active': body['is_active'] ?? true,
+        'is_active': _toBool(body['is_active'], fallback: true),
       };
       products.add(created);
       return (201, {'success': true, 'data': created});
     }
-    if (method == 'PUT' && path.startsWith('/products/')) {
+    if ((method == 'PUT' || method == 'POST') &&
+        path.startsWith('/products/')) {
       final id = int.parse(path.split('/').last);
-      final body = request.data as Map<String, dynamic>;
+      final body = _extractProductBody(request.data);
+      final hasImage = _hasImageFile(request.data);
       final index = products.indexWhere((p) => p['id'] == id);
-      final cat = categories.firstWhere((c) => c['id'] == body['category_id']);
+      final categoryId = _toInt(body['category_id']);
+      final cat = categories.firstWhere((c) => c['id'] == categoryId);
       products[index] = {
         ...products[index],
         'category': {'id': cat['id'], 'name': cat['name'], 'slug': cat['slug']},
@@ -222,9 +238,10 @@ class _AdminFakeServer {
         'sku': body['sku'],
         'description': body['description'],
         'price': body['price'],
-        'stock': body['stock'],
+        'stock': _toInt(body['stock']),
         'weight': body['weight'] ?? 0,
-        'is_active': body['is_active'],
+        if (hasImage) 'image': 'products/updated.png',
+        'is_active': _toBool(body['is_active'], fallback: true),
       };
       return (200, {'success': true, 'data': products[index]});
     }
@@ -273,6 +290,28 @@ class _AdminFakeServer {
     }
 
     return (404, {'success': false, 'message': 'Not found'});
+  }
+
+  Map<String, dynamic> _extractProductBody(Object? data) {
+    if (data is FormData) {
+      return {for (final entry in data.fields) entry.key: entry.value};
+    }
+    return data as Map<String, dynamic>;
+  }
+
+  bool _hasImageFile(Object? data) =>
+      data is FormData && data.files.any((file) => file.key == 'image');
+
+  int _toInt(Object? value) {
+    if (value is num) return value.toInt();
+    return int.parse('$value');
+  }
+
+  bool _toBool(Object? value, {required bool fallback}) {
+    if (value is bool) return value;
+    if (value is num) return value != 0;
+    if (value is String) return value == '1' || value.toLowerCase() == 'true';
+    return fallback;
   }
 }
 
@@ -506,5 +545,149 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Admin memperbarui harga Laptop Asus.'), findsOneWidget);
+  });
+
+  group('foto produk admin', () {
+    late Uint8List validPng;
+
+    setUp(() {
+      validPng = Uint8List.fromList(
+        img.encodePng(img.Image(width: 4, height: 4)),
+      );
+    });
+
+    Future<void> openAdminProductsWithPicker(
+      WidgetTester tester,
+      _AdminFakeServer server,
+      ProductImagePicker pickImage,
+    ) async {
+      final storage = FakeTokenStorage('99|admin');
+      final api = ApiClient(
+        tokenStorage: storage,
+        dio: Dio()..httpClientAdapter = server.fake,
+      );
+      final catalogRepo = CatalogRepository(CatalogService(api));
+      final adminRepo = AdminRepository(
+        service: AdminService(api),
+        catalogRepository: catalogRepo,
+      );
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider.value(value: adminRepo),
+            Provider.value(value: catalogRepo),
+          ],
+          child: MaterialApp(
+            home: AdminProductsView(pickProductImage: pickImage),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('upload foto saat tambah produk mengirim FormData dengan image', (
+      tester,
+    ) async {
+      final server = _AdminFakeServer();
+      await openAdminProductsWithPicker(tester, server, (_) async => validPng);
+
+      await tester.tap(find.text('Tambah Produk'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Upload Foto'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('admin_product_pick_image')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pilih dari galeri'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('admin_product_image_preview')), findsOneWidget);
+      expect(find.text('Foto baru'), findsOneWidget);
+      expect(find.text('Ganti Foto'), findsOneWidget);
+
+      await tester.enterText(
+        find.byKey(const Key('admin_product_name')),
+        'Keyboard Mekanik',
+      );
+      await tester.enterText(
+        find.byKey(const Key('admin_product_sku')),
+        'SKU-0009',
+      );
+      await tester.enterText(
+        find.byKey(const Key('admin_product_price')),
+        '450000',
+      );
+      await tester.enterText(find.byKey(const Key('admin_product_stock')), '8');
+
+      final addButton = find.widgetWithText(FilledButton, 'Tambah Produk');
+      await tester.ensureVisible(addButton);
+      await tester.tap(addButton);
+      await tester.pumpAndSettle();
+
+      final request = server.fake.requests.singleWhere(
+        (r) => r.method == 'POST' && r.path == '/products',
+      );
+      final form = request.data as FormData;
+      final filePart = form.files.single;
+      expect(filePart.key, 'image');
+      expect(filePart.value.filename, 'product.png');
+      expect(filePart.value.contentType.toString(), 'image/png');
+      expect(find.text('Produk berhasil ditambahkan.'), findsOneWidget);
+    });
+
+    testWidgets('ganti foto saat edit produk mengirim POST FormData dengan _method PUT', (
+      tester,
+    ) async {
+      final server = _AdminFakeServer();
+      await openAdminProductsWithPicker(tester, server, (_) async => validPng);
+
+      await tester.tap(find.byTooltip('Edit produk').first);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('admin_product_pick_image')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pilih dari galeri'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('admin_product_image_preview')), findsOneWidget);
+
+      final saveButton = find.widgetWithText(FilledButton, 'Simpan Perubahan');
+      await tester.ensureVisible(saveButton);
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+
+      final request = server.fake.requests.singleWhere(
+        (r) => r.method == 'POST' && r.path == '/products/1',
+      );
+      final form = request.data as FormData;
+      expect(
+        form.fields.any((f) => f.key == '_method' && f.value == 'PUT'),
+        isTrue,
+      );
+      expect(form.files.single.key, 'image');
+      expect(find.text('Produk berhasil diperbarui.'), findsOneWidget);
+    });
+
+    testWidgets('format foto tidak valid ditolak sebelum pratinjau tampil', (
+      tester,
+    ) async {
+      final server = _AdminFakeServer();
+      final invalidGif = Uint8List.fromList('GIF89a'.codeUnits);
+      await openAdminProductsWithPicker(tester, server, (_) async => invalidGif);
+
+      await tester.tap(find.text('Tambah Produk'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('admin_product_pick_image')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pilih dari galeri'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('admin_product_image_preview')), findsNothing);
+      expect(
+        find.text('Format foto harus JPG, PNG, atau WEBP.'),
+        findsOneWidget,
+      );
+    });
   });
 }

@@ -13,20 +13,24 @@ import 'admin_product_form_view.dart';
 
 /// Halaman pengelolaan produk untuk admin: daftar, cari, tambah, edit, hapus.
 class AdminProductsView extends StatelessWidget {
-  const AdminProductsView({super.key});
+  const AdminProductsView({super.key, this.pickProductImage});
+
+  final ProductImagePicker? pickProductImage;
 
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
       create: (context) =>
           AdminProductsViewModel(context.read<AdminRepository>())..init(),
-      child: const _AdminProductsBody(),
+      child: _AdminProductsBody(pickProductImage: pickProductImage),
     );
   }
 }
 
 class _AdminProductsBody extends StatefulWidget {
-  const _AdminProductsBody();
+  const _AdminProductsBody({this.pickProductImage});
+
+  final ProductImagePicker? pickProductImage;
 
   @override
   State<_AdminProductsBody> createState() => _AdminProductsBodyState();
@@ -59,6 +63,7 @@ class _AdminProductsBodyState extends State<_AdminProductsBody> {
         builder: (_) => AdminProductFormView(
           product: product,
           categories: viewModel.categories,
+          pickImage: widget.pickProductImage,
         ),
       ),
     );

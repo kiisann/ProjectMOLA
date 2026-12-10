@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import '../core/network/api_exception.dart';
+import '../core/utils/image_format.dart';
 import '../models/category.dart';
 import '../models/product.dart';
 import '../repositories/admin_repository.dart';
@@ -101,7 +104,20 @@ class AdminProductsViewModel extends BaseViewModel {
 class AdminProductFormViewModel extends BaseViewModel {
   AdminProductFormViewModel(this._repository);
 
+  static const int maxImageBytes = 2 * 1024 * 1024;
+
   final AdminRepository _repository;
+
+  /// Memeriksa format dan ukuran foto produk sebelum pratinjau atau dikirim.
+  String? validateImage(Uint8List bytes) {
+    if (ImageFormat.detect(bytes) == null) {
+      return 'Format foto harus JPG, PNG, atau WEBP.';
+    }
+    if (bytes.length > maxImageBytes) {
+      return 'Ukuran foto maksimal 2 MB.';
+    }
+    return null;
+  }
 
   Future<bool> save({
     int? productId,
@@ -114,7 +130,15 @@ class AdminProductFormViewModel extends BaseViewModel {
     required double weight,
     String? description,
     required bool isActive,
+    Uint8List? imageBytes,
   }) => runTask(() async {
+    ImageFormat? imageFormat;
+    if (imageBytes != null) {
+      final imageError = validateImage(imageBytes);
+      if (imageError != null) throw ApiException(imageError);
+      imageFormat = ImageFormat.detect(imageBytes);
+    }
+
     final trimmedName = name.trim();
     final effectiveSlug = slug.trim().isEmpty
         ? AdminRepository.slugify(trimmedName)
@@ -136,6 +160,8 @@ class AdminProductFormViewModel extends BaseViewModel {
         weight: weight,
         description: normalizedDesc,
         isActive: isActive,
+        imageBytes: imageBytes,
+        imageFormat: imageFormat,
       );
     } else {
       await _repository.updateProduct(
@@ -149,6 +175,8 @@ class AdminProductFormViewModel extends BaseViewModel {
         weight: weight,
         description: normalizedDesc,
         isActive: isActive,
+        imageBytes: imageBytes,
+        imageFormat: imageFormat,
       );
     }
   });

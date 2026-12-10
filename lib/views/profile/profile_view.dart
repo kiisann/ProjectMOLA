@@ -258,9 +258,13 @@ class _ProfileContent extends StatelessWidget {
               name: user?.name ?? '',
               email: user?.email ?? '',
               avatarUrl: profile.avatarUrl,
+              isAdmin: user?.isAdmin ?? false,
               isAvatarBusy: viewModel.isAvatarBusy,
               onChangeAvatar: viewModel.hasLoaded && !viewModel.isLoading
                   ? () => _changeAvatar(context)
+                  : null,
+              onEdit: viewModel.hasLoaded && !viewModel.isLoading
+                  ? () => _openEdit(context)
                   : null,
               onLogout: viewModel.isLoading ? null : viewModel.logout,
             ),
@@ -283,6 +287,12 @@ class _ProfileContent extends StatelessWidget {
                       rows: [
                         (Icons.mail_outline_rounded, 'Email', user?.email),
                         (Icons.phone_outlined, 'Nomor telepon', user?.phone),
+                        if (user?.isAdmin ?? false)
+                          (
+                            Icons.admin_panel_settings_outlined,
+                            'Peran',
+                            'Administrator',
+                          ),
                       ],
                     ),
                     _Section(
@@ -349,16 +359,20 @@ class _Header extends StatelessWidget {
     required this.name,
     required this.email,
     required this.avatarUrl,
+    this.isAdmin = false,
     required this.isAvatarBusy,
     required this.onChangeAvatar,
+    required this.onEdit,
     required this.onLogout,
   });
 
   final String name;
   final String email;
   final String? avatarUrl;
+  final bool isAdmin;
   final bool isAvatarBusy;
   final VoidCallback? onChangeAvatar;
+  final VoidCallback? onEdit;
   final VoidCallback? onLogout;
 
   @override
@@ -384,6 +398,12 @@ class _Header extends StatelessWidget {
                       color: Colors.white,
                     ),
                   ),
+                ),
+                IconButton(
+                  tooltip: 'Edit profil',
+                  color: Colors.white,
+                  icon: const Icon(Icons.edit_outlined),
+                  onPressed: onEdit,
                 ),
                 IconButton(
                   tooltip: 'Logout',
@@ -477,6 +497,39 @@ class _Header extends StatelessWidget {
                 ),
               ),
             ),
+            if (isAdmin) ...[
+              const SizedBox(height: 8),
+              Container(
+                key: const Key('profile_admin_badge'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 4,
+                  children: [
+                    Icon(
+                      Icons.admin_panel_settings_rounded,
+                      size: 14,
+                      color: AppColors.primary,
+                    ),
+                    Text(
+                      'Admin',
+                      style: TextStyle(
+                        color: AppColors.primary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ],
         ),
       ),

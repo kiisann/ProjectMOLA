@@ -6,10 +6,12 @@ import 'core/config/app_config.dart';
 import 'core/network/api_client.dart';
 import 'core/storage/token_storage.dart';
 import 'core/theme/app_theme.dart';
+import 'repositories/admin_repository.dart';
 import 'repositories/auth_repository.dart';
 import 'repositories/catalog_repository.dart';
 import 'repositories/profile_repository.dart';
 import 'repositories/version_repository.dart';
+import 'services/admin_service.dart';
 import 'services/auth_service.dart';
 import 'services/catalog_service.dart';
 import 'services/profile_service.dart';
@@ -43,9 +45,16 @@ class MyApp extends StatelessWidget {
         Provider(
           create: (context) => ProfileService(context.read<ApiClient>()),
         ),
+        Provider(create: (context) => AdminService(context.read<ApiClient>())),
         Provider(
           create: (context) =>
               CatalogRepository(context.read<CatalogService>()),
+        ),
+        Provider(
+          create: (context) => AdminRepository(
+            service: context.read<AdminService>(),
+            catalogRepository: context.read<CatalogRepository>(),
+          ),
         ),
         Provider(
           create: (_) => VersionRepository(

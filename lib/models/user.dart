@@ -23,4 +23,6 @@ class User {
   /// Tidak selalu dikirim server (misalnya pada respons login).
   final String? phone;
   final String? role;
+
+  bool get isAdmin => role?.toLowerCase() == 'admin';
 }

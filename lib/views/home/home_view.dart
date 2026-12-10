@@ -3,18 +3,23 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../repositories/auth_repository.dart';
+import '../admin/admin_home_view.dart';
 import '../auth/login_view.dart';
 import '../catalog/catalog_view.dart';
 import '../profile/profile_view.dart';
 import '../widgets/empty_state.dart';
 
-/// Halaman utama dengan navigasi Produk, Keranjang, dan Profil.
+/// Halaman utama dengan navigasi sesuai peran: `AdminHomeView` untuk admin,
+/// atau tampilan katalog pelanggan untuk tamu & customer.
 class HomeView extends StatelessWidget {
   const HomeView({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return const _HomeContent();
+    final isAdmin = context.select<AuthRepository, bool>(
+      (auth) => auth.isAdmin,
+    );
+    return isAdmin ? const AdminHomeView() : const _HomeContent();
   }
 }
 

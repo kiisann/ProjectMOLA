@@ -223,6 +223,18 @@ void main() {
     expect(find.text('Simpan'), findsOneWidget);
   });
 
+  testWidgets('ikon edit di kartu profil langsung membuka halaman edit profil', (
+    tester,
+  ) async {
+    await openProfile(tester, ProfileServer());
+
+    await tester.tap(find.byTooltip('Edit profil'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('profile_name')), findsOneWidget);
+    expect(find.text('Simpan'), findsOneWidget);
+  });
+
   testWidgets('foto profil bisa dihapus', (tester) async {
     final server = ProfileServer();
     await openProfile(tester, server);
@@ -400,7 +412,7 @@ void main() {
         service: AuthService(api),
         tokenStorage: storage,
       );
-      await auth.restoreSession();
+      await tester.runAsync(() => auth.restoreSession());
       final profileRepo = ProfileRepository(
         service: ProfileService(api),
         authRepository: auth,

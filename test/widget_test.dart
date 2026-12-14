@@ -89,6 +89,55 @@ FakeReply catalogReply(RequestOptions request) {
       },
     );
   }
+  if (request.method == 'GET' && request.path == '/cart') {
+    return (
+      200,
+      {
+        'success': true,
+        'message': 'Keranjang berhasil diambil.',
+        'data': {
+          'id': 7,
+          'status': 'active',
+          'total_items': 0,
+          'total_price': 0,
+          'items': <Object>[],
+        },
+      },
+    );
+  }
+  if (request.method == 'POST' && request.path == '/cart/items') {
+    final body = request.data as Map<String, dynamic>;
+    final quantity = (body['quantity'] as num?)?.toInt() ?? 1;
+    final subtotal = 7500000 * quantity;
+    return (
+      200,
+      {
+        'success': true,
+        'message': 'Produk berhasil ditambahkan ke keranjang.',
+        'data': {
+          'id': 7,
+          'status': 'active',
+          'total_items': quantity,
+          'total_price': subtotal,
+          'items': [
+            {
+              'id': 11,
+              'product': {
+                'id': 1,
+                'name': 'Laptop Asus',
+                'sku': 'SKU-0001',
+                'image_url': null,
+                'is_active': true,
+              },
+              'quantity': quantity,
+              'price': '7500000.00',
+              'subtotal': subtotal,
+            },
+          ],
+        },
+      },
+    );
+  }
   return (404, {'success': false, 'message': 'Not found'});
 }
 
@@ -432,9 +481,13 @@ void main() {
       await tapButton(tester, 'Masuk');
 
       expect(find.text('Detail Produk'), findsNothing);
+      expect(find.text('Produk ditambahkan ke keranjang.'), findsOneWidget);
       expect(
-        find.text('Fitur keranjang belanja akan ditambahkan berikutnya.'),
-        findsOneWidget,
+        server.requests
+            .where((r) => r.method == 'POST' && r.path == '/cart/items')
+            .single
+            .data,
+        {'product_id': 1, 'quantity': 1},
       );
       expect(
         find.descendant(
@@ -463,10 +516,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Detail Produk'), findsOneWidget);
-      expect(
-        find.text('Fitur keranjang belanja akan ditambahkan berikutnya.'),
-        findsNothing,
-      );
+      expect(find.text('Produk ditambahkan ke keranjang.'), findsNothing);
       expect(storage.token, isNull);
     },
   );
@@ -483,9 +533,13 @@ void main() {
 
       expect(find.text('Masuk ke akunmu'), findsNothing);
       expect(find.text('Detail Produk'), findsNothing);
+      expect(find.text('Produk ditambahkan ke keranjang.'), findsOneWidget);
       expect(
-        find.text('Fitur keranjang belanja akan ditambahkan berikutnya.'),
-        findsOneWidget,
+        server.requests
+            .where((r) => r.method == 'POST' && r.path == '/cart/items')
+            .single
+            .data,
+        {'product_id': 1, 'quantity': 1},
       );
     },
   );

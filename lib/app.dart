@@ -8,11 +8,13 @@ import 'core/storage/token_storage.dart';
 import 'core/theme/app_theme.dart';
 import 'repositories/admin_repository.dart';
 import 'repositories/auth_repository.dart';
+import 'repositories/cart_repository.dart';
 import 'repositories/catalog_repository.dart';
 import 'repositories/profile_repository.dart';
 import 'repositories/version_repository.dart';
 import 'services/admin_service.dart';
 import 'services/auth_service.dart';
+import 'services/cart_service.dart';
 import 'services/catalog_service.dart';
 import 'services/profile_service.dart';
 import 'services/version_service.dart';
@@ -45,6 +47,7 @@ class MyApp extends StatelessWidget {
         Provider(
           create: (context) => ProfileService(context.read<ApiClient>()),
         ),
+        Provider(create: (context) => CartService(context.read<ApiClient>())),
         Provider(create: (context) => AdminService(context.read<ApiClient>())),
         Provider(
           create: (context) =>
@@ -75,6 +78,12 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider(
           create: (context) => ProfileRepository(
             service: context.read<ProfileService>(),
+            authRepository: context.read<AuthRepository>(),
+          ),
+        ),
+        ChangeNotifierProvider(
+          create: (context) => CartRepository(
+            service: context.read<CartService>(),
             authRepository: context.read<AuthRepository>(),
           ),
         ),

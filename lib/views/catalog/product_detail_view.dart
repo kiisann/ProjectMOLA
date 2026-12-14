@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/network/api_exception.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/product.dart';
+import '../../repositories/cart_repository.dart';
 import '../../repositories/catalog_repository.dart';
 import '../../viewmodels/product_detail_view_model.dart';
 import '../auth/login_view.dart';
@@ -30,27 +34,51 @@ Future<void> showProductDetailSheet(BuildContext context, Product product) {
   );
 }
 
-class _ProductDetailSheet extends StatelessWidget {
+class _ProductDetailSheet extends StatefulWidget {
   const _ProductDetailSheet();
 
-  Future<void> _addToCart(BuildContext context) async {
+  @override
+  State<_ProductDetailSheet> createState() => _ProductDetailSheetState();
+}
+
+class _ProductDetailSheetState extends State<_ProductDetailSheet> {
+  int _quantity = 1;
+
+  Future<void> _addToCart(BuildContext context, Product product) async {
     final loggedIn = await LoginView.ensureLoggedIn(
       context,
       subtitle: 'Masuk dulu untuk menambahkan produk ke keranjang.',
     );
     if (!loggedIn || !context.mounted) return;
 
+    final cartRepository = context.read<CartRepository>();
     final messenger = ScaffoldMessenger.of(context);
+    final quantity = _quantity;
+
+    // Tutup sheet seketika tanpa jeda loading; request tetap diproses backend
+    // di latar belakang lalu hasilnya menyinkronkan badge & tab Keranjang.
     Navigator.of(context).pop();
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Fitur keranjang belanja akan ditambahkan berikutnya.',
-          ),
-        ),
+        const SnackBar(content: Text('Produk ditambahkan ke keranjang.')),
       );
+
+    unawaited(
+      cartRepository
+          .addItem(productId: product.id, quantity: quantity)
+          .then<void>(
+            (_) {},
+            onError: (Object error) {
+              final message = error is ApiException
+                  ? error.message
+                  : 'Gagal menambahkan ke keranjang.';
+              messenger
+                ..hideCurrentSnackBar()
+                ..showSnackBar(SnackBar(content: Text(message)));
+            },
+          ),
+    );
   }
 
   @override
@@ -238,16 +266,65 @@ class _ProductDetailSheet extends StatelessWidget {
                   ),
                 ],
               ),
-              child: SizedBox(
-                width: double.infinity,
-                height: 54,
-                child: FilledButton.icon(
-                  onPressed: product.isAvailable
-                      ? () => _addToCart(context)
-                      : null,
-                  icon: const Icon(Icons.shopping_cart_outlined, size: 20),
-                  label: const Text('Tambah ke Keranjang'),
-                ),
+              child: Row(
+                spacing: 12,
+                children: [
+                  if (product.isAvailable)
+                    Container(
+                      height: 54,
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceMuted,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            key: const Key('detail_qty_dec'),
+                            tooltip: 'Kurangi jumlah',
+                            onPressed: _quantity <= 1
+                                ? null
+                                : () => setState(() => _quantity--),
+                            icon: const Icon(Icons.remove_rounded, size: 18),
+                          ),
+                          SizedBox(
+                            width: 28,
+                            child: Center(
+                              child: Text(
+                                '$_quantity',
+                                key: const Key('detail_qty_value'),
+                                style: theme.textTheme.titleSmall,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            key: const Key('detail_qty_inc'),
+                            tooltip: 'Tambah jumlah',
+                            onPressed: _quantity >= product.stock
+                                ? null
+                                : () => setState(() => _quantity++),
+                            icon: const Icon(Icons.add_rounded, size: 18),
+                          ),
+                        ],
+                      ),
+                    ),
+                  Expanded(
+                    child: SizedBox(
+                      height: 54,
+                      child: FilledButton.icon(
+                        onPressed: product.isAvailable
+                            ? () => _addToCart(context, product)
+                            : null,
+                        icon: const Icon(
+                          Icons.shopping_cart_outlined,
+                          size: 20,
+                        ),
+                        label: const Text('Tambah ke Keranjang'),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
         ],

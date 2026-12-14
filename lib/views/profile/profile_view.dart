@@ -242,6 +242,33 @@ class _ProfileContent extends StatelessWidget {
     );
   }
 
+  Future<void> _confirmLogout(BuildContext context) async {
+    final viewModel = context.read<ProfileViewModel>();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Keluar dari akun?'),
+        content: const Text(
+          'Kamu harus masuk kembali untuk mengakses profil dan keranjang '
+          'belanja.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Keluar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    await viewModel.logout();
+  }
+
   @override
   Widget build(BuildContext context) {
     final viewModel = context.watch<ProfileViewModel>();
@@ -266,7 +293,9 @@ class _ProfileContent extends StatelessWidget {
               onEdit: viewModel.hasLoaded && !viewModel.isLoading
                   ? () => _openEdit(context)
                   : null,
-              onLogout: viewModel.isLoading ? null : viewModel.logout,
+              onLogout: viewModel.isLoading
+                  ? null
+                  : () => _confirmLogout(context),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),

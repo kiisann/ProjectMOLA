@@ -231,6 +231,19 @@ void main() {
 
     await tester.tap(find.byTooltip('Logout'));
     await tester.pumpAndSettle();
+    expect(find.text('Keluar dari akun?'), findsOneWidget);
+
+    // Batal logout tetap berada di halaman profil.
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+    expect(nameOnProfile(tester), 'Budi Santoso');
+    expect(storage.token, '14|abc');
+
+    // Konfirmasi logout mengeluarkan pengguna.
+    await tester.tap(find.byTooltip('Logout'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Keluar'));
+    await tester.pumpAndSettle();
 
     expect(find.text('Belum masuk akun'), findsOneWidget);
     expect(storage.token, isNull);

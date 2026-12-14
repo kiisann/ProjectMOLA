@@ -3,11 +3,11 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../repositories/auth_repository.dart';
+import '../../repositories/cart_repository.dart';
 import '../admin/admin_home_view.dart';
-import '../auth/login_view.dart';
+import '../cart/cart_view.dart';
 import '../catalog/catalog_view.dart';
 import '../profile/profile_view.dart';
-import '../widgets/empty_state.dart';
 
 /// Halaman utama dengan navigasi sesuai peran: `AdminHomeView` untuk admin,
 /// atau tampilan katalog pelanggan untuk tamu & customer.
@@ -37,12 +37,16 @@ class _HomeContentState extends State<_HomeContent> {
 
   @override
   Widget build(BuildContext context) {
+    final cartCount = context.select<CartRepository, int>(
+      (cart) => cart.totalItems,
+    );
+
     return Scaffold(
       body: IndexedStack(
         index: _currentIndex,
         children: [
           CatalogView(onOpenProfile: () => _select(2)),
-          _CartPlaceholderTab(onShop: () => _select(0)),
+          CartView(onShop: () => _select(0)),
           const ProfileView(),
         ],
       ),
@@ -60,18 +64,26 @@ class _HomeContentState extends State<_HomeContent> {
         child: NavigationBar(
           selectedIndex: _currentIndex,
           onDestinationSelected: _select,
-          destinations: const [
-            NavigationDestination(
+          destinations: [
+            const NavigationDestination(
               icon: Icon(Icons.storefront_outlined),
               selectedIcon: Icon(Icons.storefront_rounded),
               label: 'Produk',
             ),
             NavigationDestination(
-              icon: Icon(Icons.shopping_cart_outlined),
-              selectedIcon: Icon(Icons.shopping_cart_rounded),
+              icon: Badge.count(
+                count: cartCount,
+                isLabelVisible: cartCount > 0,
+                child: const Icon(Icons.shopping_cart_outlined),
+              ),
+              selectedIcon: Badge.count(
+                count: cartCount,
+                isLabelVisible: cartCount > 0,
+                child: const Icon(Icons.shopping_cart_rounded),
+              ),
               label: 'Keranjang',
             ),
-            NavigationDestination(
+            const NavigationDestination(
               icon: Icon(Icons.person_outline_rounded),
               selectedIcon: Icon(Icons.person_rounded),
               label: 'Profil',
@@ -79,51 +91,6 @@ class _HomeContentState extends State<_HomeContent> {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _CartPlaceholderTab extends StatelessWidget {
-  const _CartPlaceholderTab({required this.onShop});
-
-  final VoidCallback onShop;
-
-  @override
-  Widget build(BuildContext context) {
-    final isLoggedIn = context.select<AuthRepository, bool>(
-      (auth) => auth.isLoggedIn,
-    );
-
-    return Scaffold(
-      appBar: AppBar(title: const Text('Keranjang')),
-      body: isLoggedIn
-          ? EmptyState(
-              icon: Icons.shopping_cart_outlined,
-              title: 'Keranjang masih kosong',
-              message:
-                  'Fitur keranjang belanja akan segera hadir. Sambil menunggu, '
-                  'yuk lihat-lihat produk dulu!',
-              action: FilledButton.icon(
-                onPressed: onShop,
-                icon: const Icon(Icons.storefront_outlined),
-                label: const Text('Mulai Belanja'),
-              ),
-            )
-          : EmptyState(
-              icon: Icons.shopping_cart_outlined,
-              title: 'Masuk untuk lihat keranjang',
-              message:
-                  'Silakan masuk ke akunmu untuk menambahkan dan melihat produk '
-                  'di keranjang belanja.',
-              action: FilledButton.icon(
-                onPressed: () => LoginView.open(
-                  context,
-                  subtitle: 'Masuk dulu untuk melihat keranjang belanjamu.',
-                ),
-                icon: const Icon(Icons.login_rounded),
-                label: const Text('Masuk'),
-              ),
-            ),
     );
   }
 }

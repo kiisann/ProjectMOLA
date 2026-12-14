@@ -380,6 +380,9 @@ void main() {
 
     await tester.tap(find.byTooltip('Logout'));
     await tester.pumpAndSettle();
+    expect(find.text('Keluar dari akun?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Keluar'));
+    await tester.pumpAndSettle();
 
     expect(find.text('Katalog Produk'), findsOneWidget);
     expect(storage.token, isNull);

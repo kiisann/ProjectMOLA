@@ -27,6 +27,7 @@ class CartViewModel extends BaseViewModel {
   final Set<int> _pendingRemovedIds = <int>{};
   bool _pendingClear = false;
   String? _actionError;
+  String? _operationError;
 
   Cart? get cart => _repository.current;
 
@@ -40,9 +41,14 @@ class CartViewModel extends BaseViewModel {
     ];
   }
 
+  bool get _hasPendingChanges =>
+      _pendingClear ||
+      _pendingQuantities.isNotEmpty ||
+      _pendingRemovedIds.isNotEmpty;
+
   int get totalItems {
     if (_pendingClear) return 0;
-    if (_pendingQuantities.isEmpty && _pendingRemovedIds.isEmpty) {
+    if (!_hasPendingChanges) {
       return cart?.totalItems ?? 0;
     }
     var total = 0;
@@ -54,7 +60,7 @@ class CartViewModel extends BaseViewModel {
 
   double get totalPrice {
     if (_pendingClear) return 0;
-    if (_pendingQuantities.isEmpty && _pendingRemovedIds.isEmpty) {
+    if (!_hasPendingChanges) {
       return cart?.totalPrice ?? 0;
     }
     var total = 0.0;
@@ -65,7 +71,14 @@ class CartViewModel extends BaseViewModel {
   }
 
   bool get hasLoaded => cart != null;
+
+  /// Error dari sinkronisasi ubah kuantitas di latar belakang (ditampilkan di
+  /// banner halaman keranjang).
   String? get actionError => _actionError;
+
+  /// Error dari aksi eksplisit seperti hapus item atau kosongkan keranjang
+  /// (ditampilkan via SnackBar agar tidak ganda dengan banner).
+  String? get operationError => _operationError;
 
   /// Kuantitas yang ditampilkan di UI: memakai nilai terbaru yang baru diketuk
   /// pengguna sebelum respons backend kembali.
@@ -80,14 +93,24 @@ class CartViewModel extends BaseViewModel {
     return item.price * pendingQty;
   }
 
-  Future<bool> load() => runTask(() async {
-    await _repository.fetch();
-  });
+  void _syncBadge() {
+    _repository.setOptimisticTotalItems(_hasPendingChanges ? totalItems : null);
+  }
+
+  Future<bool> load() {
+    _actionError = null;
+    _operationError = null;
+    return runTask(() async {
+      await _repository.fetch();
+    });
+  }
 
   Future<bool> refresh() => load();
 
-  void increment(CartItem item) =>
-      updateQuantity(item.id, displayQuantity(item) + 1);
+  void increment(CartItem item) {
+    if (!item.product.isActive) return;
+    updateQuantity(item.id, displayQuantity(item) + 1);
+  }
 
   void decrement(CartItem item) {
     final currentQty = displayQuantity(item);
@@ -98,7 +121,9 @@ class CartViewModel extends BaseViewModel {
   void updateQuantity(int itemId, int quantity) {
     if (quantity < 1) return;
     _actionError = null;
+    _operationError = null;
     _pendingQuantities[itemId] = quantity;
+    _syncBadge();
     notifyListeners();
 
     _quantityTimers[itemId]?.cancel();
@@ -110,7 +135,9 @@ class CartViewModel extends BaseViewModel {
 
   Future<void> _commitQuantity(int itemId) async {
     final targetQty = _pendingQuantities[itemId];
-    if (targetQty == null || _pendingRemovedIds.contains(itemId) || _pendingClear) {
+    if (targetQty == null ||
+        _pendingRemovedIds.contains(itemId) ||
+        _pendingClear) {
       return;
     }
 
@@ -119,18 +146,21 @@ class CartViewModel extends BaseViewModel {
       if (_pendingQuantities[itemId] == targetQty) {
         _pendingQuantities.remove(itemId);
       }
+      _syncBadge();
       notifyListeners();
     } on ApiException catch (error) {
       if (_pendingQuantities[itemId] == targetQty) {
         _pendingQuantities.remove(itemId);
       }
       _actionError = error.message;
+      _syncBadge();
       notifyListeners();
     } catch (_) {
       if (_pendingQuantities[itemId] == targetQty) {
         _pendingQuantities.remove(itemId);
       }
       _actionError = 'Gagal memperbarui jumlah item. Coba lagi.';
+      _syncBadge();
       notifyListeners();
     }
   }
@@ -140,21 +170,26 @@ class CartViewModel extends BaseViewModel {
     _pendingQuantities.remove(itemId);
     _pendingRemovedIds.add(itemId);
     _actionError = null;
+    _operationError = null;
+    _syncBadge();
     notifyListeners();
 
     try {
       await _repository.removeItem(itemId);
       _pendingRemovedIds.remove(itemId);
+      _syncBadge();
       notifyListeners();
       return true;
     } on ApiException catch (error) {
       _pendingRemovedIds.remove(itemId);
-      _actionError = error.message;
+      _operationError = error.message;
+      _syncBadge();
       notifyListeners();
       return false;
     } catch (_) {
       _pendingRemovedIds.remove(itemId);
-      _actionError = 'Gagal menghapus item. Coba lagi.';
+      _operationError = 'Gagal menghapus item. Coba lagi.';
+      _syncBadge();
       notifyListeners();
       return false;
     }
@@ -168,22 +203,27 @@ class CartViewModel extends BaseViewModel {
     _pendingQuantities.clear();
     _pendingClear = true;
     _actionError = null;
+    _operationError = null;
+    _syncBadge();
     notifyListeners();
 
     try {
       await _repository.clear();
       _pendingClear = false;
       _pendingRemovedIds.clear();
+      _syncBadge();
       notifyListeners();
       return true;
     } on ApiException catch (error) {
       _pendingClear = false;
-      _actionError = error.message;
+      _operationError = error.message;
+      _syncBadge();
       notifyListeners();
       return false;
     } catch (_) {
       _pendingClear = false;
-      _actionError = 'Gagal mengosongkan keranjang. Coba lagi.';
+      _operationError = 'Gagal mengosongkan keranjang. Coba lagi.';
+      _syncBadge();
       notifyListeners();
       return false;
     }
@@ -191,11 +231,15 @@ class CartViewModel extends BaseViewModel {
 
   @override
   void dispose() {
+    final hadPending = _hasPendingChanges;
     for (final timer in _quantityTimers.values) {
       timer.cancel();
     }
     _quantityTimers.clear();
     _repository.removeListener(notifyListeners);
     super.dispose();
+    if (hadPending) {
+      Future.microtask(() => _repository.setOptimisticTotalItems(null));
+    }
   }
 }

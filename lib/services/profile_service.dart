@@ -6,8 +6,6 @@ import '../core/network/api_client.dart';
 import '../core/network/api_response.dart';
 import '../core/utils/image_format.dart';
 
-/// Pemanggilan endpoint profil. Hanya mengirim request; pengolahan data
-/// dilakukan di `ProfileRepository`.
 class ProfileService {
   ProfileService(this._api);
 

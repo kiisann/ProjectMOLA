@@ -8,11 +8,6 @@ import '../models/user.dart';
 import '../services/profile_service.dart';
 import 'auth_repository.dart';
 
-/// Mengubah respons `ProfileService` menjadi `UserProfile`, dan menyamakan
-/// data akun di `AuthRepository` supaya nama baru langsung tampil di mana pun.
-///
-/// Profil terakhir disimpan di [current] sehingga tampilan lain (misalnya
-/// avatar di header katalog) ikut berubah saat foto atau data diperbarui.
 class ProfileRepository extends ChangeNotifier {
   ProfileRepository({required this._service, required this._authRepository}) {
     _authRepository.addListener(_syncWithAuth);
@@ -23,8 +18,6 @@ class ProfileRepository extends ChangeNotifier {
 
   UserProfile? _current;
 
-  /// Profil terakhir milik pengguna yang sedang login, atau null bila belum
-  /// dimuat. Profil pengguna sebelumnya (setelah ganti akun) tidak dipakai.
   UserProfile? get current {
     final current = _current;
     if (current == null) return null;

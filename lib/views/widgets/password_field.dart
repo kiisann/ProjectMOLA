@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-/// Input password dengan tombol tampilkan/sembunyikan.
 class PasswordField extends StatefulWidget {
   const PasswordField({
     super.key,
@@ -16,8 +15,6 @@ class PasswordField extends StatefulWidget {
   final TextEditingController controller;
   final String label;
   final FormFieldValidator<String>? validator;
-
-  /// Error dari server.
   final String? errorText;
   final ValueChanged<String>? onChanged;
   final TextInputAction? textInputAction;

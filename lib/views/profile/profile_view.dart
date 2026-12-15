@@ -18,8 +18,6 @@ import 'edit_profile_view.dart';
 
 typedef AvatarPicker = Future<Uint8List?> Function(ImageSource source);
 
-/// Tab Profil: ajakan masuk untuk tamu, atau data akun, data diri, foto profil,
-/// dan logout untuk pengguna yang sudah login.
 class ProfileView extends StatelessWidget {
   const ProfileView({super.key, this.pickAvatar});
 
@@ -566,7 +564,6 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// Memuat profil pertama kali, atau gagal memuatnya.
 class _LoadState extends StatelessWidget {
   const _LoadState({
     required this.isLoading,

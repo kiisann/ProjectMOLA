@@ -1,4 +1,3 @@
-/// Data kategori produk dari Mola Store API.
 class Category {
   const Category({
     required this.id,

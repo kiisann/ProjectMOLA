@@ -5,9 +5,6 @@ import '../models/cart.dart';
 import '../repositories/cart_repository.dart';
 import 'base_view_model.dart';
 
-/// Mengelola tampilan keranjang belanja dengan pembaruan UI instan (optimistic)
-/// dan debounce pada ubah kuantitas, sementara penyimpanan database serta
-/// perhitungan subtotal/total tetap sepenuhnya dikerjakan backend.
 class CartViewModel extends BaseViewModel {
   CartViewModel(
     this._repository, {
@@ -73,37 +70,23 @@ class CartViewModel extends BaseViewModel {
   }
 
   bool get hasLoaded => cart != null;
-
-  /// Error dari sinkronisasi ubah kuantitas di latar belakang (ditampilkan di
-  /// banner halaman keranjang).
   String? get actionError => _actionError;
-
-  /// Error dari aksi eksplisit seperti hapus item atau kosongkan keranjang
-  /// (ditampilkan via SnackBar agar tidak ganda dengan banner).
   String? get operationError => _operationError;
 
-  /// Kuantitas yang ditampilkan di UI: memakai nilai terbaru yang baru diketuk
-  /// pengguna sebelum respons backend kembali.
   int displayQuantity(CartItem item) =>
       _pendingQuantities[item.id] ?? item.quantity;
 
-  /// Subtotal yang ditampilkan di UI: pratinjau sementara selama perubahan
-  /// belum selesai disinkronkan, lalu kembali memakai angka resmi dari backend.
   double displaySubtotal(CartItem item) {
     final pendingQty = _pendingQuantities[item.id];
     if (pendingQty == null) return item.subtotal;
     return item.price * pendingQty;
   }
 
-  /// Stok terakhir yang diketahui untuk item ini (dari respons keranjang atau
-  /// sinkronisasi katalog), atau null bila belum tersedia.
   int? stockFor(CartItem item) {
     if (item.product.isMissing) return 0;
     return _repository.stockForProduct(item.product.id) ?? item.product.stock;
   }
 
-  /// Apakah kuantitas item masih boleh ditambah (produk aktif dan belum
-  /// mencapai batas stok).
   bool canIncrement(CartItem item) {
     if (!item.product.isActive || item.product.isMissing) return false;
     final stock = stockFor(item);
@@ -111,7 +94,6 @@ class CartViewModel extends BaseViewModel {
     return true;
   }
 
-  /// Apakah kuantitas item boleh diubah dengan mengetik angka secara langsung.
   bool canEditQuantity(CartItem item) {
     if (!item.product.isActive || item.product.isMissing) return false;
     final stock = stockFor(item);
@@ -147,8 +129,6 @@ class CartViewModel extends BaseViewModel {
     updateQuantity(item.id, currentQty - 1);
   }
 
-  /// Mengubah kuantitas dari input ketikan pengguna, otomatis dibatasi
-  /// minimal 1 dan maksimal sesuai stok yang diketahui.
   void setQuantity(CartItem item, int quantity) {
     if (!canEditQuantity(item)) return;
     final stock = stockFor(item);

@@ -8,7 +8,6 @@ import '../repositories/admin_repository.dart';
 import '../repositories/catalog_repository.dart';
 import 'base_view_model.dart';
 
-/// Mengelola daftar produk admin: pencarian, pagination, dan hapus produk.
 class AdminProductsViewModel extends BaseViewModel {
   AdminProductsViewModel(this._repository)
     : _seenCategoriesVersion = _repository.categoriesVersion {
@@ -68,9 +67,7 @@ class AdminProductsViewModel extends BaseViewModel {
       final result = await _repository.fetchAllCategories();
       _categories = result.items;
       notifyListeners();
-    } catch (_) {
-      // Tetap pertahankan daftar kategori terakhir bila gagal menyegarkan.
-    }
+    } catch (_) {}
   }
 
   Future<void> search(String keyword) {
@@ -128,7 +125,6 @@ class AdminProductsViewModel extends BaseViewModel {
   }
 }
 
-/// Mengelola form tambah dan edit produk agar error validasi tetap terisolasi.
 class AdminProductFormViewModel extends BaseViewModel {
   AdminProductFormViewModel(this._repository);
 
@@ -136,7 +132,6 @@ class AdminProductFormViewModel extends BaseViewModel {
 
   final AdminRepository _repository;
 
-  /// Memeriksa format dan ukuran foto produk sebelum pratinjau atau dikirim.
   String? validateImage(Uint8List bytes) {
     if (ImageFormat.detect(bytes) == null) {
       return 'Format foto harus JPG, PNG, atau WEBP.';

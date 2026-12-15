@@ -9,8 +9,6 @@ import 'admin_categories_view.dart';
 import 'admin_dashboard_view.dart';
 import 'admin_products_view.dart';
 
-/// Halaman utama untuk akun dengan role Admin: Dashboard, Produk, Kategori,
-/// Aktivitas, dan Profil.
 class AdminHomeView extends StatefulWidget {
   const AdminHomeView({super.key});
 

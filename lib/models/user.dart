@@ -1,4 +1,3 @@
-/// Data akun pengguna dari API.
 class User {
   const User({
     required this.id,

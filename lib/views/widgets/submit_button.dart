@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-/// Tombol utama form: nonaktif dan menampilkan indikator saat [isLoading].
 class SubmitButton extends StatelessWidget {
   const SubmitButton({
     super.key,

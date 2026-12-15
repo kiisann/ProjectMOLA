@@ -8,8 +8,6 @@ import '../repositories/auth_repository.dart';
 import '../repositories/profile_repository.dart';
 import 'base_view_model.dart';
 
-/// Mengelola halaman profil: memuat data, mengganti atau menghapus foto,
-/// dan logout.
 class ProfileViewModel extends BaseViewModel {
   ProfileViewModel({required this._repository, required this._authRepository}) {
     _authRepository.addListener(notifyListeners);
@@ -24,26 +22,20 @@ class ProfileViewModel extends BaseViewModel {
   UserProfile? _data;
   bool _isAvatarBusy = false;
 
-  /// Sebelum profil termuat, memakai data akun dari login.
   User? get user => _data?.user ?? _authRepository.currentUser;
   Profile get profile => _data?.profile ?? const Profile();
   bool get hasLoaded => _data != null;
-
-  /// True selama foto diunggah atau dihapus.
   bool get isAvatarBusy => _isAvatarBusy;
 
   Future<bool> load() => runTask(() async {
     _data = await _repository.fetch();
   });
 
-  /// Dipakai setelah halaman edit berhasil menyimpan.
   void replace(UserProfile data) {
     _data = data;
     notifyListeners();
   }
 
-  /// Memeriksa format dan ukuran foto sebelum ditampilkan di pratinjau atau
-  /// diunggah. Mengembalikan pesan error bila tidak valid, atau `null` bila sah.
   String? validateAvatar(Uint8List bytes) {
     if (ImageFormat.detect(bytes) == null) {
       return 'Format foto harus JPG, PNG, atau WEBP.';

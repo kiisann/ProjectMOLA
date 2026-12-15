@@ -5,8 +5,6 @@ import '../core/storage/token_storage.dart';
 import '../models/user.dart';
 import '../services/auth_service.dart';
 
-/// Satu-satunya sumber data sesi login. Mengubah respons service menjadi model,
-/// menyimpan token, dan memberi tahu pendengar saat pengguna masuk atau keluar.
 class AuthRepository extends ChangeNotifier {
   AuthRepository({required this._service, required this._tokenStorage});
 
@@ -15,7 +13,6 @@ class AuthRepository extends ChangeNotifier {
 
   User? _currentUser;
 
-  /// Null bila belum login.
   User? get currentUser => _currentUser;
 
   bool get isLoggedIn => _currentUser != null;
@@ -94,7 +91,6 @@ class AuthRepository extends ChangeNotifier {
     _setUser(user);
   }
 
-  /// Dipanggil `ApiClient` saat token ditolak server.
   void expireSession() => _setUser(null);
 
   void _setUser(User? user) {

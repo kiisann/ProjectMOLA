@@ -2,34 +2,23 @@ import 'package:flutter/foundation.dart';
 
 import '../core/network/api_exception.dart';
 
-/// Induk untuk ViewModel yang memanggil API: mengurus status loading dan error
-/// supaya tidak ditulis ulang di setiap fitur.
 abstract class BaseViewModel extends ChangeNotifier {
   bool _isLoading = false;
   bool _isDisposed = false;
   ApiException? _error;
 
   bool get isLoading => _isLoading;
-
-  /// Pesan error dari aksi terakhir, atau null bila berhasil.
   String? get errorMessage => _error?.message;
-
-  /// Error validasi untuk satu input form, misalnya `email`.
   String? fieldError(String field) => _error?.errorFor(field);
-
-  /// True bila error berasal dari validasi input.
   bool get hasFieldErrors => _error?.errors.isNotEmpty ?? false;
 
-  /// Menghapus error, misalnya saat pengguna mulai memperbaiki input.
   void clearError() {
     if (_error == null) return;
     _error = null;
     notifyListeners();
   }
 
-  /// Menjalankan [task] sambil mengatur loading dan error. Mengembalikan true
-  /// bila berhasil. Panggilan saat masih loading diabaikan (false), sehingga
-  /// tombol yang ditekan dua kali tidak mengirim dua request.
+  /// Mengabaikan panggilan baru selama masih loading agar tidak mengirim request ganda.
   @protected
   Future<bool> runTask(Future<void> Function() task) async {
     if (_isLoading) return false;
@@ -55,7 +44,6 @@ abstract class BaseViewModel extends ChangeNotifier {
     }
   }
 
-  /// Aman dipanggil walaupun halaman sudah ditutup saat request belum selesai.
   @override
   void notifyListeners() {
     if (!_isDisposed) super.notifyListeners();

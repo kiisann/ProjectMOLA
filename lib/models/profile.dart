@@ -7,10 +7,7 @@ enum Gender {
 
   const Gender(this.apiValue, this.label);
 
-  /// Nilai yang dikirim dan diterima API.
   final String apiValue;
-
-  /// Teks untuk ditampilkan.
   final String label;
 
   static Gender? fromApi(Object? value) {
@@ -21,8 +18,6 @@ enum Gender {
   }
 }
 
-/// Data diri pengguna dari `GET /profile`. Semua field boleh kosong karena
-/// akun baru belum mengisinya.
 class Profile {
   const Profile({
     this.fullName,
@@ -56,11 +51,7 @@ class Profile {
   final String? fullName;
   final Gender? gender;
   final DateTime? birthDate;
-
-  /// Path file di server, misalnya `avatars/budi.jpg`.
   final String? avatar;
-
-  /// URL lengkap untuk menampilkan [avatar].
   final String? avatarUrl;
   final String? address;
   final String? city;
@@ -69,7 +60,6 @@ class Profile {
 
   bool get hasAvatar => avatarUrl != null;
 
-  /// Teks kosong dianggap tidak diisi.
   static String? _text(Object? value) {
     if (value == null) return null;
     final text = '$value'.trim();
@@ -77,7 +67,6 @@ class Profile {
   }
 }
 
-/// Gabungan data akun (`user`) dan data diri (`profile`).
 class UserProfile {
   const UserProfile({required this.user, this.profile = const Profile()});
 

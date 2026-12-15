@@ -13,8 +13,6 @@ import '../widgets/empty_state.dart';
 import '../widgets/message_banner.dart';
 import '../widgets/product_image.dart';
 
-/// Tab Keranjang: ajakan login untuk tamu, atau daftar item keranjang aktif
-/// beserta pengaturan jumlah, hapus item, dan kosongkan keranjang.
 class CartView extends StatelessWidget {
   const CartView({super.key, required this.onShop});
 

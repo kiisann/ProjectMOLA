@@ -2,7 +2,6 @@ import '../models/profile.dart';
 import '../repositories/profile_repository.dart';
 import 'base_view_model.dart';
 
-/// Menyimpan perubahan data profil.
 class EditProfileViewModel extends BaseViewModel {
   EditProfileViewModel(this._repository);
 
@@ -10,7 +9,6 @@ class EditProfileViewModel extends BaseViewModel {
 
   UserProfile? _result;
 
-  /// Profil terbaru setelah [save] berhasil.
   UserProfile? get result => _result;
 
   Future<bool> save({

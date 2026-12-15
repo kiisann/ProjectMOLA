@@ -9,7 +9,6 @@ import '../widgets/empty_state.dart';
 import '../widgets/message_banner.dart';
 import 'admin_category_form_view.dart';
 
-/// Halaman pengelolaan kategori untuk admin: daftar, tambah, edit, hapus.
 class AdminCategoriesView extends StatelessWidget {
   const AdminCategoriesView({super.key});
 

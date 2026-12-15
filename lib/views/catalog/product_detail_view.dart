@@ -15,7 +15,6 @@ import '../auth/login_view.dart';
 import '../widgets/message_banner.dart';
 import '../widgets/product_image.dart';
 
-/// Membuka modal bottom sheet detail produk.
 Future<void> showProductDetailSheet(BuildContext context, Product product) {
   return showModalBottomSheet<void>(
     context: context,

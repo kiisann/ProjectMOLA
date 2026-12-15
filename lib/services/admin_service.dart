@@ -3,8 +3,6 @@ import 'package:dio/dio.dart';
 import '../core/network/api_client.dart';
 import '../core/network/api_response.dart';
 
-/// Pemanggilan endpoint admin: CRUD kategori & produk, notifikasi, dan
-/// riwayat aktivitas.
 class AdminService {
   AdminService(this._api);
 

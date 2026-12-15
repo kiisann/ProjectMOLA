@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 
-/// Foto profil bulat. Bila belum ada foto atau gagal dimuat, menampilkan
-/// huruf pertama nama.
 class UserAvatar extends StatelessWidget {
   const UserAvatar({
     super.key,

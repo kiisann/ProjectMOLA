@@ -4,7 +4,6 @@ import '../models/category.dart';
 import '../models/product.dart';
 import '../services/catalog_service.dart';
 
-/// Hasil daftar item berhalaman beserta informasi pagination dari server.
 class PagedResult<T> {
   const PagedResult({required this.items, this.pagination});
 
@@ -15,7 +14,6 @@ class PagedResult<T> {
   int get currentPage => pagination?.currentPage ?? 1;
 }
 
-/// Mengubah respons `CatalogService` menjadi model `Category` dan `Product`.
 class CatalogRepository {
   CatalogRepository(this._service);
 

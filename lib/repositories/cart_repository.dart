@@ -8,8 +8,6 @@ import '../services/cart_service.dart';
 import 'auth_repository.dart';
 import 'catalog_repository.dart';
 
-/// Mengelola data keranjang aktif pengguna dan menyinkronkannya ke seluruh
-/// tampilan (tab Keranjang, badge navigasi, dan detail produk).
 class CartRepository extends ChangeNotifier {
   CartRepository({
     required this._service,
@@ -32,22 +30,16 @@ class CartRepository extends ChangeNotifier {
   int _mutationSeq = 0;
   bool _disposed = false;
 
-  /// Keranjang terakhir milik pengguna yang sedang login, atau null bila belum
-  /// dimuat / pengguna belum login.
   Cart? get current {
     final userId = _authRepository.currentUser?.id;
     if (userId == null || _ownerUserId != userId) return null;
     return _current;
   }
 
-  /// Jumlah total unit item di keranjang pengguna yang sedang login.
   int get totalItems => current?.totalItems ?? 0;
 
-  /// Banyaknya jenis/baris produk di keranjang pengguna yang sedang login
-  /// (dipakai untuk badge navigasi).
   int get productCount => _optimisticProductCount ?? current?.productCount ?? 0;
 
-  /// Jumlah kuantitas suatu produk yang saat ini sudah berada di keranjang.
   int quantityForProduct(int productId) {
     final items = current?.items;
     if (items == null) return 0;
@@ -60,12 +52,8 @@ class CartRepository extends ChangeNotifier {
     return total;
   }
 
-  /// Stok terakhir yang diketahui untuk suatu produk, atau null bila belum
-  /// tersedia.
   int? stockForProduct(int productId) => _productStocks[productId];
 
-  /// Menyimpan informasi stok produk terbaru (misalnya dari detail produk atau
-  /// sinkronisasi katalog).
   void rememberProductStock(int productId, int stock) {
     if (_disposed || productId <= 0 || _productStocks[productId] == stock) {
       return;
@@ -74,8 +62,6 @@ class CartRepository extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Mengatur pratinjau jumlah jenis produk pada badge navigasi sebelum respons
-  /// backend selesai disinkronkan.
   void setOptimisticProductCount(int? count) {
     if (_disposed || _optimisticProductCount == count) return;
     _optimisticProductCount = count;
@@ -122,9 +108,7 @@ class CartRepository extends ChangeNotifier {
                 changed = true;
               }
             })
-            .catchError((Object _) {
-              // Gagal mengambil stok satu produk tidak boleh menggagalkan tampilan keranjang.
-            }),
+            .catchError((Object _) {}),
     ]);
 
     if (changed && !_disposed) {

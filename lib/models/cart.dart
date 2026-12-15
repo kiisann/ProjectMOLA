@@ -1,6 +1,5 @@
 import '../core/config/api_config.dart';
 
-/// Ringkasan produk yang ada di dalam item keranjang.
 class CartProduct {
   const CartProduct({
     required this.id,
@@ -75,7 +74,6 @@ class CartProduct {
       Object.hash(id, name, sku, imageUrl, isActive, stock, isMissing);
 }
 
-/// Satu baris item produk di dalam keranjang belanja.
 class CartItem {
   const CartItem({
     required this.id,
@@ -125,7 +123,6 @@ class CartItem {
   int get hashCode => Object.hash(id, product, quantity, price, subtotal);
 }
 
-/// Data keranjang aktif pengguna dari Mola Store API.
 class Cart {
   const Cart({
     required this.id,
@@ -158,7 +155,6 @@ class Cart {
   final double totalPrice;
   final List<CartItem> items;
 
-  /// Banyaknya jenis/baris produk yang dimasukkan ke keranjang.
   int get productCount => items.length;
 
   bool get isEmpty => items.isEmpty;

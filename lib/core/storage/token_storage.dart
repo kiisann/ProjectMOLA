@@ -1,6 +1,5 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-/// Menyimpan token login secara terenkripsi di perangkat.
 class TokenStorage {
   TokenStorage([this._storage = const FlutterSecureStorage()]);
 

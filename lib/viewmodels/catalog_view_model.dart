@@ -4,7 +4,6 @@ import '../models/product.dart';
 import '../repositories/catalog_repository.dart';
 import 'base_view_model.dart';
 
-/// Mengelola daftar kategori, produk, pencarian, filter, dan pagination katalog.
 class CatalogViewModel extends BaseViewModel {
   CatalogViewModel(this._repository);
 

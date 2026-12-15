@@ -4,9 +4,6 @@ import '../models/admin_notification.dart';
 import '../repositories/admin_repository.dart';
 import 'base_view_model.dart';
 
-/// Mengelola tab Aktivitas Admin: daftar notifikasi dan riwayat aktivitas
-/// beserta pagination masing-masing dan sinkronisasi otomatis saat data toko
-/// berubah.
 class AdminActivityViewModel extends BaseViewModel {
   AdminActivityViewModel(this._repository)
     : _seenProductsVersion = _repository.productsVersion,

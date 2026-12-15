@@ -17,12 +17,9 @@ import '../widgets/product_image.dart';
 import '../widgets/user_avatar.dart';
 import 'product_detail_view.dart';
 
-/// Tampilan katalog produk: pencarian, filter kategori, dan grid.
 class CatalogView extends StatelessWidget {
   const CatalogView({super.key, this.onOpenProfile});
 
-  /// Dipanggil saat avatar di header diketuk, misalnya untuk membuka tab
-  /// Profil.
   final VoidCallback? onOpenProfile;
 
   @override
@@ -116,7 +113,6 @@ class _CatalogBodyState extends State<_CatalogBody> {
     final userName = context.select<AuthRepository, String?>(
       (auth) => auth.currentUser?.name,
     );
-    // Foto profil terbaru, ikut berubah saat foto diunggah atau dihapus.
     final avatarUrl = context.select<ProfileRepository, String?>(
       (profile) => profile.current?.profile.avatarUrl,
     );
@@ -127,8 +123,6 @@ class _CatalogBodyState extends State<_CatalogBody> {
       onTap: widget.onOpenProfile,
     );
     final canFilter = _searchController.text.trim().isNotEmpty;
-    // Layar pendek (HP miring, jendela kecil): teks sapaan disembunyikan
-    // supaya ruang untuk produk tetap lega. Avatar tetap tampil.
     final isCompact = MediaQuery.sizeOf(context).height < 640;
 
     return Column(
@@ -574,7 +568,6 @@ class _ProductCard extends StatelessWidget {
   }
 }
 
-/// Label kecil berbentuk kapsul.
 class _Tag extends StatelessWidget {
   const _Tag({
     required this.label,
@@ -608,7 +601,6 @@ class _Tag extends StatelessWidget {
   }
 }
 
-/// Sapaan di header katalog.
 class _Greeting extends StatelessWidget {
   const _Greeting({required this.name, required this.avatar});
 
@@ -648,7 +640,6 @@ class _Greeting extends StatelessWidget {
   }
 }
 
-/// Foto profil pengguna di header katalog. Diketuk untuk membuka Profil.
 class _HeaderAvatar extends StatelessWidget {
   const _HeaderAvatar({
     required this.name,

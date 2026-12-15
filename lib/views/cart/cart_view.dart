@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -162,7 +163,7 @@ class _CartContent extends StatelessWidget {
       bottomNavigationBar: items.isEmpty
           ? null
           : _CartSummaryBar(
-              totalItems: viewModel.totalItems,
+              productCount: viewModel.productCount,
               totalPrice: viewModel.totalPrice,
             ),
     );
@@ -213,28 +214,38 @@ class _CartContent extends StatelessWidget {
       );
     }
 
-    return RefreshIndicator(
-      onRefresh: viewModel.refresh,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-        children: [
-          if (viewModel.actionError case final error?) ...[
-            MessageBanner(message: error),
-            const SizedBox(height: 12),
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onTap: () => FocusScope.of(context).unfocus(),
+      child: RefreshIndicator(
+        onRefresh: viewModel.refresh,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          children: [
+            if (viewModel.actionError case final error?) ...[
+              MessageBanner(message: error),
+              const SizedBox(height: 12),
+            ],
+            for (var i = 0; i < viewModel.items.length; i++) ...[
+              if (i > 0) const SizedBox(height: 12),
+              _CartItemCard(
+                item: viewModel.items[i],
+                quantity: viewModel.displayQuantity(viewModel.items[i]),
+                subtotal: viewModel.displaySubtotal(viewModel.items[i]),
+                stock: viewModel.stockFor(viewModel.items[i]),
+                canIncrement: viewModel.canIncrement(viewModel.items[i]),
+                canEditQuantity: viewModel.canEditQuantity(viewModel.items[i]),
+                onIncrement: () => viewModel.increment(viewModel.items[i]),
+                onDecrement: () => viewModel.decrement(viewModel.items[i]),
+                onQuantityChanged: (qty) =>
+                    viewModel.setQuantity(viewModel.items[i], qty),
+                onRemove: () => _removeItem(context, viewModel.items[i]),
+              ),
+            ],
           ],
-          for (var i = 0; i < viewModel.items.length; i++) ...[
-            if (i > 0) const SizedBox(height: 12),
-            _CartItemCard(
-              item: viewModel.items[i],
-              quantity: viewModel.displayQuantity(viewModel.items[i]),
-              subtotal: viewModel.displaySubtotal(viewModel.items[i]),
-              onIncrement: () => viewModel.increment(viewModel.items[i]),
-              onDecrement: () => viewModel.decrement(viewModel.items[i]),
-              onRemove: () => _removeItem(context, viewModel.items[i]),
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }
@@ -245,16 +256,24 @@ class _CartItemCard extends StatelessWidget {
     required this.item,
     required this.quantity,
     required this.subtotal,
+    required this.stock,
+    required this.canIncrement,
+    required this.canEditQuantity,
     required this.onIncrement,
     required this.onDecrement,
+    required this.onQuantityChanged,
     required this.onRemove,
   });
 
   final CartItem item;
   final int quantity;
   final double subtotal;
+  final int? stock;
+  final bool canIncrement;
+  final bool canEditQuantity;
   final VoidCallback onIncrement;
   final VoidCallback onDecrement;
+  final ValueChanged<int> onQuantityChanged;
   final VoidCallback onRemove;
 
   @override
@@ -323,25 +342,29 @@ class _CartItemCard extends StatelessWidget {
                                 color: AppColors.textSecondary,
                               ),
                             ),
-                          if (!product.isActive)
-                            Container(
-                              margin: const EdgeInsets.only(top: 2),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.dangerSoft,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: const Text(
-                                'Produk tidak aktif',
-                                style: TextStyle(
-                                  color: AppColors.danger,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
+                          if (product.isMissing)
+                            _StatusPill(
+                              label: 'Produk tidak tersedia',
+                              backgroundColor: AppColors.dangerSoft,
+                              textColor: AppColors.danger,
+                            )
+                          else if (!product.isActive)
+                            _StatusPill(
+                              label: 'Produk tidak aktif',
+                              backgroundColor: AppColors.dangerSoft,
+                              textColor: AppColors.danger,
+                            )
+                          else if (stock != null && stock! <= 0)
+                            _StatusPill(
+                              label: 'Stok habis',
+                              backgroundColor: AppColors.dangerSoft,
+                              textColor: AppColors.danger,
+                            )
+                          else if (stock != null && quantity >= stock!)
+                            _StatusPill(
+                              label: 'Stok maksimal ($stock)',
+                              backgroundColor: const Color(0xFFFEF3C7),
+                              textColor: const Color(0xFFB45309),
                             ),
                         ],
                       ),
@@ -373,8 +396,13 @@ class _CartItemCard extends StatelessWidget {
                     _QuantityStepper(
                       itemId: item.id,
                       quantity: quantity,
-                      onDecrement: quantity > 1 ? onDecrement : null,
-                      onIncrement: product.isActive ? onIncrement : null,
+                      maxQuantity: stock,
+                      canEdit: canEditQuantity,
+                      onDecrement: quantity > 1 && !product.isMissing
+                          ? onDecrement
+                          : null,
+                      onIncrement: canIncrement ? onIncrement : null,
+                      onQuantityChanged: onQuantityChanged,
                     ),
                     Expanded(
                       child: FittedBox(
@@ -402,58 +430,181 @@ class _CartItemCard extends StatelessWidget {
   }
 }
 
-class _QuantityStepper extends StatelessWidget {
+class _QuantityStepper extends StatefulWidget {
   const _QuantityStepper({
     required this.itemId,
     required this.quantity,
+    required this.maxQuantity,
+    required this.canEdit,
     required this.onDecrement,
     required this.onIncrement,
+    required this.onQuantityChanged,
   });
 
   final int itemId;
   final int quantity;
+  final int? maxQuantity;
+  final bool canEdit;
   final VoidCallback? onDecrement;
   final VoidCallback? onIncrement;
+  final ValueChanged<int> onQuantityChanged;
+
+  @override
+  State<_QuantityStepper> createState() => _QuantityStepperState();
+}
+
+class _QuantityStepperState extends State<_QuantityStepper> {
+  late final TextEditingController _controller;
+  late final FocusNode _focusNode;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: '${widget.quantity}');
+    _focusNode = FocusNode()..addListener(_onFocusChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant _QuantityStepper oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.quantity != oldWidget.quantity) {
+      final currentParsed = int.tryParse(_controller.text.trim());
+      if (currentParsed != widget.quantity) {
+        _setControllerText('${widget.quantity}');
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _focusNode
+      ..removeListener(_onFocusChanged)
+      ..dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _setControllerText(String value) {
+    _controller.value = TextEditingValue(
+      text: value,
+      selection: TextSelection.collapsed(offset: value.length),
+    );
+  }
+
+  void _onFocusChanged() {
+    if (mounted) {
+      setState(() {});
+    }
+    if (!_focusNode.hasFocus) {
+      _commitOrRestore();
+    }
+  }
+
+  void _onTextChanged(String raw) {
+    if (!widget.canEdit) return;
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return;
+
+    final parsed = int.tryParse(trimmed);
+    if (parsed == null || parsed < 1) return;
+
+    final max = widget.maxQuantity;
+    final effective = (max != null && max > 0 && parsed > max) ? max : parsed;
+    if (effective != parsed) {
+      _setControllerText('$effective');
+    }
+    if (effective != widget.quantity) {
+      widget.onQuantityChanged(effective);
+    }
+  }
+
+  void _commitOrRestore() {
+    final parsed = int.tryParse(_controller.text.trim());
+    if (parsed == null || parsed < 1) {
+      _setControllerText('${widget.quantity}');
+      return;
+    }
+    final max = widget.maxQuantity;
+    final effective = (max != null && max > 0 && parsed > max) ? max : parsed;
+    if (_controller.text != '$effective') {
+      _setControllerText('$effective');
+    }
+    if (widget.canEdit && effective != widget.quantity) {
+      widget.onQuantityChanged(effective);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final isFocused = _focusNode.hasFocus;
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surfaceMuted,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(
+          color: isFocused ? AppColors.primary : AppColors.border,
+          width: isFocused ? 1.5 : 1,
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           IconButton(
-            key: Key('cart_dec_$itemId'),
+            key: Key('cart_dec_${widget.itemId}'),
             tooltip: 'Kurangi jumlah',
-            onPressed: onDecrement,
+            onPressed: widget.onDecrement == null
+                ? null
+                : () {
+                    _focusNode.unfocus();
+                    widget.onDecrement!();
+                  },
             constraints: const BoxConstraints.tightFor(width: 34, height: 34),
             padding: EdgeInsets.zero,
             icon: const Icon(Icons.remove_rounded, size: 18),
           ),
-          ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 32),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Center(
-                child: Text(
-                  '$quantity',
-                  key: Key('cart_qty_$itemId'),
-                  maxLines: 1,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+          SizedBox(
+            width: 44,
+            child: TextField(
+              key: Key('cart_qty_${widget.itemId}'),
+              controller: _controller,
+              focusNode: _focusNode,
+              enabled: widget.canEdit,
+              keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.done,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: widget.canEdit
+                    ? AppColors.textPrimary
+                    : AppColors.textHint,
               ),
+              decoration: const InputDecoration(
+                isDense: true,
+                filled: false,
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 2,
+                  vertical: 6,
+                ),
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                disabledBorder: InputBorder.none,
+              ),
+              onChanged: _onTextChanged,
+              onSubmitted: (_) => _commitOrRestore(),
             ),
           ),
           IconButton(
-            key: Key('cart_inc_$itemId'),
+            key: Key('cart_inc_${widget.itemId}'),
             tooltip: 'Tambah jumlah',
-            onPressed: onIncrement,
+            onPressed: widget.onIncrement == null
+                ? null
+                : () {
+                    _focusNode.unfocus();
+                    widget.onIncrement!();
+                  },
             constraints: const BoxConstraints.tightFor(width: 34, height: 34),
             padding: EdgeInsets.zero,
             icon: const Icon(Icons.add_rounded, size: 18),
@@ -464,10 +615,42 @@ class _QuantityStepper extends StatelessWidget {
   }
 }
 
-class _CartSummaryBar extends StatelessWidget {
-  const _CartSummaryBar({required this.totalItems, required this.totalPrice});
+class _StatusPill extends StatelessWidget {
+  const _StatusPill({
+    required this.label,
+    required this.backgroundColor,
+    required this.textColor,
+  });
 
-  final int totalItems;
+  final String label;
+  final Color backgroundColor;
+  final Color textColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(top: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: textColor,
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+}
+
+class _CartSummaryBar extends StatelessWidget {
+  const _CartSummaryBar({required this.productCount, required this.totalPrice});
+
+  final int productCount;
   final double totalPrice;
 
   @override
@@ -495,7 +678,7 @@ class _CartSummaryBar extends StatelessWidget {
               spacing: 2,
               children: [
                 Text(
-                  'Total ($totalItems item)',
+                  'Total ($productCount produk)',
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: AppColors.textSecondary,
                     fontWeight: FontWeight.w600,

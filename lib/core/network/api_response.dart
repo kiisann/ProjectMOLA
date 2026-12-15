@@ -1,16 +1,29 @@
 /// Bentuk umum respons sukses dari API:
 /// `{ "success": true, "message": "...", "data": ..., "pagination": {...} }`
 class ApiResponse {
-  const ApiResponse({this.message, this.data, this.pagination});
+  const ApiResponse({
+    this.message,
+    this.data,
+    this.pagination,
+    this.unreadCount,
+  });
 
   factory ApiResponse.fromJson(Map<String, dynamic> json) {
     final pagination = json['pagination'];
+    final rawUnread = json['unread_count'];
+    final unreadCount = switch (rawUnread) {
+      int n => n,
+      num n => n.toInt(),
+      String s => int.tryParse(s),
+      _ => null,
+    };
     return ApiResponse(
       message: json['message'] as String?,
       data: json['data'],
       pagination: pagination is Map<String, dynamic>
           ? Pagination.fromJson(pagination)
           : null,
+      unreadCount: unreadCount,
     );
   }
 
@@ -21,6 +34,9 @@ class ApiResponse {
 
   /// Hanya ada pada endpoint yang berhalaman.
   final Pagination? pagination;
+
+  /// Jumlah notifikasi belum dibaca yang dikirim top-level oleh `GET /notifications`.
+  final int? unreadCount;
 }
 
 class Pagination {

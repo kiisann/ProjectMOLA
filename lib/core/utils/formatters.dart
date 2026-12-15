@@ -50,6 +50,12 @@ abstract final class Formatters {
   static String date(DateTime date) =>
       '${date.day} ${_months[date.month - 1]} ${date.year}';
 
+  /// Tanggal dan jam untuk tampilan log/notifikasi, misalnya `20 Mei 1998, 14:30`.
+  static String dateTime(DateTime date) =>
+      '${Formatters.date(date)}, '
+      '${date.hour.toString().padLeft(2, '0')}:'
+      '${date.minute.toString().padLeft(2, '0')}';
+
   /// Tanggal dengan format API, misalnya `1998-05-20`.
   static String apiDate(DateTime date) =>
       '${date.year.toString().padLeft(4, '0')}-'

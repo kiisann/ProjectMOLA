@@ -112,12 +112,16 @@ void main() {
     );
   });
 
-  test('Formatters memformat rupiah dan berat dengan benar', () {
+  test('Formatters memformat rupiah, berat, dan tanggal-jam dengan benar', () {
     expect(Formatters.rupiah(7500000), 'Rp 7.500.000');
     expect(Formatters.rupiah(150000), 'Rp 150.000');
     expect(Formatters.weight(500), '500 g');
     expect(Formatters.weight(1450), '1,45 kg');
     expect(Formatters.weight(2000), '2 kg');
+    expect(
+      Formatters.dateTime(DateTime(2026, 12, 9, 18, 5)),
+      '9 Desember 2026, 18:05',
+    );
   });
 
   test(

@@ -46,6 +46,8 @@ class CartViewModel extends BaseViewModel {
       _pendingQuantities.isNotEmpty ||
       _pendingRemovedIds.isNotEmpty;
 
+  int get productCount => items.length;
+
   int get totalItems {
     if (_pendingClear) return 0;
     if (!_hasPendingChanges) {
@@ -93,8 +95,34 @@ class CartViewModel extends BaseViewModel {
     return item.price * pendingQty;
   }
 
+  /// Stok terakhir yang diketahui untuk item ini (dari respons keranjang atau
+  /// sinkronisasi katalog), atau null bila belum tersedia.
+  int? stockFor(CartItem item) {
+    if (item.product.isMissing) return 0;
+    return _repository.stockForProduct(item.product.id) ?? item.product.stock;
+  }
+
+  /// Apakah kuantitas item masih boleh ditambah (produk aktif dan belum
+  /// mencapai batas stok).
+  bool canIncrement(CartItem item) {
+    if (!item.product.isActive || item.product.isMissing) return false;
+    final stock = stockFor(item);
+    if (stock != null && displayQuantity(item) >= stock) return false;
+    return true;
+  }
+
+  /// Apakah kuantitas item boleh diubah dengan mengetik angka secara langsung.
+  bool canEditQuantity(CartItem item) {
+    if (!item.product.isActive || item.product.isMissing) return false;
+    final stock = stockFor(item);
+    if (stock != null && stock <= 0) return false;
+    return true;
+  }
+
   void _syncBadge() {
-    _repository.setOptimisticTotalItems(_hasPendingChanges ? totalItems : null);
+    _repository.setOptimisticProductCount(
+      _hasPendingChanges ? productCount : null,
+    );
   }
 
   Future<bool> load() {
@@ -108,18 +136,35 @@ class CartViewModel extends BaseViewModel {
   Future<bool> refresh() => load();
 
   void increment(CartItem item) {
-    if (!item.product.isActive) return;
+    if (!canIncrement(item)) return;
     updateQuantity(item.id, displayQuantity(item) + 1);
   }
 
   void decrement(CartItem item) {
+    if (item.product.isMissing) return;
     final currentQty = displayQuantity(item);
     if (currentQty <= 1) return;
     updateQuantity(item.id, currentQty - 1);
   }
 
+  /// Mengubah kuantitas dari input ketikan pengguna, otomatis dibatasi
+  /// minimal 1 dan maksimal sesuai stok yang diketahui.
+  void setQuantity(CartItem item, int quantity) {
+    if (!canEditQuantity(item)) return;
+    final stock = stockFor(item);
+    final clamped = stock != null ? quantity.clamp(1, stock) : quantity;
+    if (clamped < 1 || clamped == displayQuantity(item)) return;
+    updateQuantity(item.id, clamped);
+  }
+
   void updateQuantity(int itemId, int quantity) {
     if (quantity < 1) return;
+    final currentItem = items.where((item) => item.id == itemId).firstOrNull;
+    if (currentItem != null) {
+      if (currentItem.product.isMissing) return;
+      final stock = stockFor(currentItem);
+      if (stock != null && quantity > stock) return;
+    }
     _actionError = null;
     _operationError = null;
     _pendingQuantities[itemId] = quantity;
@@ -239,7 +284,7 @@ class CartViewModel extends BaseViewModel {
     _repository.removeListener(notifyListeners);
     super.dispose();
     if (hadPending) {
-      Future.microtask(() => _repository.setOptimisticTotalItems(null));
+      Future.microtask(() => _repository.setOptimisticProductCount(null));
     }
   }
 }

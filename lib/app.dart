@@ -53,12 +53,6 @@ class MyApp extends StatelessWidget {
           create: (context) =>
               CatalogRepository(context.read<CatalogService>()),
         ),
-        ChangeNotifierProvider(
-          create: (context) => AdminRepository(
-            service: context.read<AdminService>(),
-            catalogRepository: context.read<CatalogRepository>(),
-          ),
-        ),
         Provider(
           create: (_) => VersionRepository(
             VersionService(),
@@ -76,6 +70,13 @@ class MyApp extends StatelessWidget {
           },
         ),
         ChangeNotifierProvider(
+          create: (context) => AdminRepository(
+            service: context.read<AdminService>(),
+            catalogRepository: context.read<CatalogRepository>(),
+            authRepository: context.read<AuthRepository>(),
+          ),
+        ),
+        ChangeNotifierProvider(
           create: (context) => ProfileRepository(
             service: context.read<ProfileService>(),
             authRepository: context.read<AuthRepository>(),
@@ -85,6 +86,7 @@ class MyApp extends StatelessWidget {
           create: (context) => CartRepository(
             service: context.read<CartService>(),
             authRepository: context.read<AuthRepository>(),
+            catalogRepository: context.read<CatalogRepository>(),
           ),
         ),
       ],

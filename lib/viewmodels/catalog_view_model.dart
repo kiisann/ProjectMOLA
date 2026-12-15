@@ -67,8 +67,13 @@ class CatalogViewModel extends BaseViewModel {
 
   Future<void> search(String keyword, {double? minPrice, double? maxPrice}) {
     _keyword = keyword.trim();
-    _minPrice = minPrice;
-    _maxPrice = maxPrice;
+    if (_keyword.isEmpty) {
+      _minPrice = null;
+      _maxPrice = null;
+    } else {
+      _minPrice = minPrice;
+      _maxPrice = maxPrice;
+    }
     return _reloadFirstPage();
   }
 

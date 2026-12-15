@@ -7,6 +7,8 @@ import 'package:image/image.dart' as img;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:project_mola/app.dart';
 import 'package:project_mola/core/network/api_client.dart';
+import 'package:project_mola/models/category.dart';
+import 'package:project_mola/models/product.dart';
 import 'package:project_mola/repositories/admin_repository.dart';
 import 'package:project_mola/repositories/catalog_repository.dart';
 import 'package:project_mola/services/admin_service.dart';
@@ -18,6 +20,10 @@ import 'package:provider/provider.dart';
 import 'helpers/fakes.dart';
 
 class _AdminFakeServer {
+  _AdminFakeServer({this.pageSize});
+
+  final int? pageSize;
+
   final Map<String, Object?> adminUser = {
     'id': 1,
     'name': 'Admin Mola',
@@ -139,17 +145,14 @@ class _AdminFakeServer {
     }
 
     if (method == 'GET' && path == '/categories') {
+      final page = _toInt(request.queryParameters['page'] ?? 1);
+      final (pageItems, pagination) = _paginate(categories, page);
       return (
         200,
         {
           'success': true,
-          'data': categories,
-          'pagination': {
-            'current_page': 1,
-            'per_page': 10,
-            'total': categories.length,
-            'last_page': 1,
-          },
+          'data': pageItems,
+          'pagination': pagination,
         },
       );
     }
@@ -186,17 +189,14 @@ class _AdminFakeServer {
     }
 
     if (method == 'GET' && path == '/products') {
+      final page = _toInt(request.queryParameters['page'] ?? 1);
+      final (pageItems, pagination) = _paginate(products, page);
       return (
         200,
         {
           'success': true,
-          'data': products,
-          'pagination': {
-            'current_page': 1,
-            'per_page': 10,
-            'total': products.length,
-            'last_page': 1,
-          },
+          'data': pageItems,
+          'pagination': pagination,
         },
       );
     }
@@ -253,43 +253,59 @@ class _AdminFakeServer {
 
     if (method == 'GET' && path == '/notifications') {
       final isReadParam = request.queryParameters['is_read'];
+      final page = _toInt(request.queryParameters['page'] ?? 1);
       final filtered = isReadParam == null
           ? notifications
           : notifications
                 .where((n) => n['is_read'] == (isReadParam == 1))
                 .toList();
+      final (pageItems, pagination) = _paginate(filtered, page);
       return (
         200,
         {
           'success': true,
-          'data': filtered,
-          'pagination': {
-            'current_page': 1,
-            'per_page': 10,
-            'total': filtered.length,
-            'last_page': 1,
-          },
+          'data': pageItems,
+          'pagination': pagination,
         },
       );
     }
 
     if (method == 'GET' && path == '/histories') {
+      final page = _toInt(request.queryParameters['page'] ?? 1);
+      final (pageItems, pagination) = _paginate(histories, page);
       return (
         200,
         {
           'success': true,
-          'data': histories,
-          'pagination': {
-            'current_page': 1,
-            'per_page': 10,
-            'total': histories.length,
-            'last_page': 1,
-          },
+          'data': pageItems,
+          'pagination': pagination,
         },
       );
     }
 
     return (404, {'success': false, 'message': 'Not found'});
+  }
+
+  (List<Map<String, dynamic>>, Map<String, int>) _paginate(
+    List<Map<String, dynamic>> all,
+    int page,
+  ) {
+    final perPage = pageSize ?? (all.isEmpty ? 10 : all.length);
+    final total = all.length;
+    final lastPage = total == 0 ? 1 : ((total - 1) ~/ perPage) + 1;
+    final start = (page - 1) * perPage;
+    final items = start >= total
+        ? <Map<String, dynamic>>[]
+        : all.sublist(start, (start + perPage).clamp(0, total));
+    return (
+      items,
+      {
+        'current_page': page,
+        'per_page': perPage,
+        'total': total,
+        'last_page': lastPage,
+      },
+    );
   }
 
   Map<String, dynamic> _extractProductBody(Object? data) {
@@ -578,7 +594,7 @@ void main() {
       await tester.pumpWidget(
         MultiProvider(
           providers: [
-            Provider.value(value: adminRepo),
+            ChangeNotifierProvider.value(value: adminRepo),
             Provider.value(value: catalogRepo),
           ],
           child: MaterialApp(
@@ -692,5 +708,149 @@ void main() {
         findsOneWidget,
       );
     });
+  });
+
+  testWidgets('tambah kategori otomatis menyinkronkan dashboard admin', (
+    tester,
+  ) async {
+    final server = _AdminFakeServer();
+    await _pumpAdminApp(tester, server);
+
+    expect(find.text('Panel Admin'), findsOneWidget);
+    expect(find.text('2'), findsWidgets);
+
+    await _tapNavTab(tester, 'Kategori');
+    await tester.tap(find.text('Tambah Kategori'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const Key('admin_category_name')),
+      'Olahraga',
+    );
+    final addButton = find.widgetWithText(FilledButton, 'Tambah Kategori');
+    await tester.ensureVisible(addButton);
+    await tester.tap(addButton);
+    await tester.pumpAndSettle();
+
+    await _tapNavTab(tester, 'Dashboard');
+    expect(find.text('3'), findsWidgets);
+  });
+
+  testWidgets('dashboard admin mendeteksi stok menipis dari halaman berikutnya', (
+    tester,
+  ) async {
+    final server = _AdminFakeServer(pageSize: 1)
+      ..products.clear()
+      ..products.addAll([
+        {
+          'id': 1,
+          'category': {'id': 1, 'name': 'Elektronik', 'slug': 'elektronik'},
+          'name': 'Monitor Aman',
+          'slug': 'monitor-aman',
+          'sku': 'SKU-0001',
+          'price': '2000000.00',
+          'stock': 20,
+          'weight': '1000.00',
+          'is_active': true,
+        },
+        {
+          'id': 2,
+          'category': {'id': 1, 'name': 'Elektronik', 'slug': 'elektronik'},
+          'name': 'Mouse Hampir Habis',
+          'slug': 'mouse-hampir-habis',
+          'sku': 'SKU-0002',
+          'price': '150000.00',
+          'stock': 2,
+          'weight': '100.00',
+          'is_active': true,
+        },
+      ]);
+    await _pumpAdminApp(tester, server);
+
+    expect(find.text('Mouse Hampir Habis'), findsOneWidget);
+  });
+
+  testWidgets('form edit produk tetap aman jika kategori produk tidak di daftar', (
+    tester,
+  ) async {
+    final server = _AdminFakeServer();
+    final storage = FakeTokenStorage('99|admin');
+    final api = ApiClient(
+      tokenStorage: storage,
+      dio: Dio()..httpClientAdapter = server.fake,
+    );
+    final catalogRepo = CatalogRepository(CatalogService(api));
+    final adminRepo = AdminRepository(
+      service: AdminService(api),
+      catalogRepository: catalogRepo,
+    );
+
+    const missingCategory = Category(
+      id: 99,
+      name: 'Kategori Arsip',
+      slug: 'kategori-arsip',
+    );
+    const product = Product(
+      id: 10,
+      name: 'Produk Arsip',
+      slug: 'produk-arsip',
+      sku: 'SKU-0010',
+      price: 50000,
+      stock: 5,
+      category: missingCategory,
+    );
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: adminRepo),
+          Provider.value(value: catalogRepo),
+        ],
+        child: const MaterialApp(
+          home: AdminProductFormView(
+            product: product,
+            categories: [
+              Category(id: 1, name: 'Elektronik', slug: 'elektronik'),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Kategori Arsip'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('aktivitas admin mendukung pagination notifikasi dan riwayat', (
+    tester,
+  ) async {
+    final server = _AdminFakeServer(pageSize: 1)
+      ..histories.add({
+        'id': 2,
+        'title': 'Riwayat Halaman 2',
+        'description': 'Aktivitas halaman kedua.',
+        'user_name': 'Admin Mola',
+        'category': 'Kategori',
+        'created_at': '2026-12-08T11:00:00Z',
+      });
+    await _pumpAdminApp(tester, server);
+
+    await _tapNavTab(tester, 'Aktivitas');
+    expect(find.text('Stok Menipis'), findsWidgets);
+    expect(find.text('Pesanan Baru'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('notifications_load_more')));
+    await tester.pumpAndSettle();
+    expect(find.text('Pesanan Baru'), findsOneWidget);
+
+    await tester.tap(find.text('Riwayat'));
+    await tester.pumpAndSettle();
+    expect(find.text('Admin memperbarui harga Laptop Asus.'), findsOneWidget);
+    expect(find.text('Riwayat Halaman 2'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('histories_load_more')));
+    await tester.pumpAndSettle();
+    expect(find.text('Riwayat Halaman 2'), findsOneWidget);
   });
 }

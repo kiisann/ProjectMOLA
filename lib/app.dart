@@ -53,7 +53,7 @@ class MyApp extends StatelessWidget {
           create: (context) =>
               CatalogRepository(context.read<CatalogService>()),
         ),
-        Provider(
+        ChangeNotifierProvider(
           create: (context) => AdminRepository(
             service: context.read<AdminService>(),
             catalogRepository: context.read<CatalogRepository>(),

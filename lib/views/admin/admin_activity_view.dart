@@ -8,6 +8,7 @@ import '../../models/admin_notification.dart';
 import '../../repositories/admin_repository.dart';
 import '../../viewmodels/admin_activity_view_model.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/message_banner.dart';
 
 /// Halaman aktivitas admin: tab Notifikasi dan tab Riwayat.
 class AdminActivityView extends StatelessWidget {
@@ -114,14 +115,29 @@ class _NotificationsTab extends StatelessWidget {
       );
     }
 
+    final hasFooter =
+        viewModel.isLoadingMoreNotifications ||
+        viewModel.loadMoreNotificationsError != null ||
+        viewModel.hasMoreNotifications;
+
     return RefreshIndicator(
       onRefresh: viewModel.loadNotifications,
       child: ListView.separated(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-        itemCount: viewModel.notifications.length,
+        itemCount: viewModel.notifications.length + (hasFooter ? 1 : 0),
         separatorBuilder: (_, _) => const SizedBox(height: 12),
-        itemBuilder: (context, index) =>
-            _NotificationCard(item: viewModel.notifications[index]),
+        itemBuilder: (context, index) {
+          if (index < viewModel.notifications.length) {
+            return _NotificationCard(item: viewModel.notifications[index]);
+          }
+          return _PaginationFooter(
+            buttonKey: const Key('notifications_load_more'),
+            isLoading: viewModel.isLoadingMoreNotifications,
+            error: viewModel.loadMoreNotificationsError,
+            onLoadMore: viewModel.loadMoreNotifications,
+          );
+        },
       ),
     );
   }
@@ -247,14 +263,29 @@ class _HistoriesTab extends StatelessWidget {
       );
     }
 
+    final hasFooter =
+        viewModel.isLoadingMoreHistories ||
+        viewModel.loadMoreHistoriesError != null ||
+        viewModel.hasMoreHistories;
+
     return RefreshIndicator(
       onRefresh: viewModel.loadHistories,
       child: ListView.separated(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-        itemCount: viewModel.histories.length,
+        itemCount: viewModel.histories.length + (hasFooter ? 1 : 0),
         separatorBuilder: (_, _) => const SizedBox(height: 12),
-        itemBuilder: (context, index) =>
-            _HistoryCard(item: viewModel.histories[index]),
+        itemBuilder: (context, index) {
+          if (index < viewModel.histories.length) {
+            return _HistoryCard(item: viewModel.histories[index]);
+          }
+          return _PaginationFooter(
+            buttonKey: const Key('histories_load_more'),
+            isLoading: viewModel.isLoadingMoreHistories,
+            error: viewModel.loadMoreHistoriesError,
+            onLoadMore: viewModel.loadMoreHistories,
+          );
+        },
       ),
     );
   }
@@ -321,6 +352,56 @@ class _HistoryCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _PaginationFooter extends StatelessWidget {
+  const _PaginationFooter({
+    required this.buttonKey,
+    required this.isLoading,
+    required this.error,
+    required this.onLoadMore,
+  });
+
+  final Key buttonKey;
+  final bool isLoading;
+  final String? error;
+  final VoidCallback onLoadMore;
+
+  @override
+  Widget build(BuildContext context) {
+    if (isLoading) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 12),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (error != null) {
+      return Column(
+        spacing: 10,
+        children: [
+          MessageBanner(message: error!),
+          OutlinedButton(
+            onPressed: onLoadMore,
+            child: const Text('Muat lagi'),
+          ),
+        ],
+      );
+    }
+    return Center(
+      child: OutlinedButton(
+        key: buttonKey,
+        onPressed: onLoadMore,
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 6,
+          children: [
+            Text('Muat Lebih Banyak'),
+            Icon(Icons.expand_more_rounded, size: 20),
+          ],
+        ),
       ),
     );
   }

@@ -710,6 +710,8 @@ class _PriceFilterDialog extends StatefulWidget {
 class _PriceFilterDialogState extends State<_PriceFilterDialog> {
   late final TextEditingController _minController;
   late final TextEditingController _maxController;
+  String? _minError;
+  String? _maxError;
 
   @override
   void initState() {
@@ -729,6 +731,39 @@ class _PriceFilterDialogState extends State<_PriceFilterDialog> {
     super.dispose();
   }
 
+  void _apply() {
+    final minText = _minController.text.trim();
+    final maxText = _maxController.text.trim();
+    final min = minText.isEmpty ? null : double.tryParse(minText);
+    final max = maxText.isEmpty ? null : double.tryParse(maxText);
+
+    String? minError;
+    String? maxError;
+    if (minText.isNotEmpty && (min == null || min < 0)) {
+      minError = 'Harga minimum tidak valid.';
+    }
+    if (maxText.isNotEmpty && (max == null || max < 0)) {
+      maxError = 'Harga maksimum tidak valid.';
+    }
+    if (minError == null &&
+        maxError == null &&
+        min != null &&
+        max != null &&
+        min > max) {
+      maxError = 'Harga maksimum tidak boleh kurang dari minimum.';
+    }
+
+    if (minError != null || maxError != null) {
+      setState(() {
+        _minError = minError;
+        _maxError = maxError;
+      });
+      return;
+    }
+
+    Navigator.of(context).pop((min, max));
+  }
+
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
@@ -738,19 +773,41 @@ class _PriceFilterDialogState extends State<_PriceFilterDialog> {
         spacing: 12,
         children: [
           TextField(
+            key: const Key('price_filter_min'),
             controller: _minController,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
+            onChanged: (_) {
+              if (_minError != null || _maxError != null) {
+                setState(() {
+                  _minError = null;
+                  _maxError = null;
+                });
+              }
+            },
+            decoration: InputDecoration(
               labelText: 'Harga minimum',
               prefixText: 'Rp ',
+              errorText: _minError,
+              errorMaxLines: 2,
             ),
           ),
           TextField(
+            key: const Key('price_filter_max'),
             controller: _maxController,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
+            onChanged: (_) {
+              if (_minError != null || _maxError != null) {
+                setState(() {
+                  _minError = null;
+                  _maxError = null;
+                });
+              }
+            },
+            decoration: InputDecoration(
               labelText: 'Harga maksimum',
               prefixText: 'Rp ',
+              errorText: _maxError,
+              errorMaxLines: 2,
             ),
           ),
         ],
@@ -760,14 +817,7 @@ class _PriceFilterDialogState extends State<_PriceFilterDialog> {
           onPressed: () => Navigator.of(context).pop((null, null)),
           child: const Text('Reset'),
         ),
-        FilledButton(
-          onPressed: () {
-            final min = double.tryParse(_minController.text.trim());
-            final max = double.tryParse(_maxController.text.trim());
-            Navigator.of(context).pop((min, max));
-          },
-          child: const Text('Terapkan'),
-        ),
+        FilledButton(onPressed: _apply, child: const Text('Terapkan')),
       ],
     );
   }

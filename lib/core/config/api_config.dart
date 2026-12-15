@@ -9,6 +9,10 @@ abstract final class ApiConfig {
   );
 
   /// Wajib dikirim di header `api-key` pada semua endpoint.
+  ///
+  /// Nilai default dipakai untuk pengembangan lokal. Untuk rilis produksi
+  /// atau repository publik, oper nilainya saat build lewat
+  /// `--dart-define=API_KEY=...`.
   static const String apiKey = String.fromEnvironment(
     'API_KEY',
     defaultValue: 'moL@-2026',

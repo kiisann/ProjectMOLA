@@ -75,13 +75,33 @@ class _CartContent extends StatelessWidget {
 
   Future<void> _removeItem(BuildContext context, CartItem item) async {
     final viewModel = context.read<CartViewModel>();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Hapus item?'),
+        content: Text('Hapus "${item.product.name}" dari keranjang?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+
     final success = await viewModel.removeItem(item.id);
     if (!context.mounted) return;
     _showMessage(
       context,
       success
           ? '${item.product.name} dihapus dari keranjang.'
-          : viewModel.actionError ?? 'Gagal menghapus item.',
+          : viewModel.operationError ?? 'Gagal menghapus item.',
     );
   }
 
@@ -115,7 +135,7 @@ class _CartContent extends StatelessWidget {
       context,
       success
           ? 'Keranjang berhasil dikosongkan.'
-          : viewModel.actionError ?? 'Gagal mengosongkan keranjang.',
+          : viewModel.operationError ?? 'Gagal mengosongkan keranjang.',
     );
   }
 
@@ -268,7 +288,10 @@ class _CartItemCard extends StatelessWidget {
               height: 80,
               color: AppColors.surfaceMuted,
               padding: const EdgeInsets.all(8),
-              child: ProductImage(imageUrl: product.imageUrl, iconSize: 32),
+              child: Opacity(
+                opacity: product.isActive ? 1 : 0.5,
+                child: ProductImage(imageUrl: product.imageUrl, iconSize: 32),
+              ),
             ),
           ),
           Expanded(
@@ -300,6 +323,26 @@ class _CartItemCard extends StatelessWidget {
                                 color: AppColors.textSecondary,
                               ),
                             ),
+                          if (!product.isActive)
+                            Container(
+                              margin: const EdgeInsets.only(top: 2),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.dangerSoft,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Text(
+                                'Produk tidak aktif',
+                                style: TextStyle(
+                                  color: AppColors.danger,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
                         ],
                       ),
                     ),
@@ -325,20 +368,27 @@ class _CartItemCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Row(
+                  spacing: 8,
                   children: [
                     _QuantityStepper(
                       itemId: item.id,
                       quantity: quantity,
                       onDecrement: quantity > 1 ? onDecrement : null,
-                      onIncrement: onIncrement,
+                      onIncrement: product.isActive ? onIncrement : null,
                     ),
-                    const Spacer(),
-                    Text(
-                      Formatters.rupiah(subtotal),
-                      key: Key('cart_subtotal_${item.id}'),
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        color: AppColors.price,
-                        fontWeight: FontWeight.w800,
+                    Expanded(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          Formatters.rupiah(subtotal),
+                          key: Key('cart_subtotal_${item.id}'),
+                          maxLines: 1,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: AppColors.price,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -363,7 +413,7 @@ class _QuantityStepper extends StatelessWidget {
   final int itemId;
   final int quantity;
   final VoidCallback? onDecrement;
-  final VoidCallback onIncrement;
+  final VoidCallback? onIncrement;
 
   @override
   Widget build(BuildContext context) {
@@ -384,14 +434,18 @@ class _QuantityStepper extends StatelessWidget {
             padding: EdgeInsets.zero,
             icon: const Icon(Icons.remove_rounded, size: 18),
           ),
-          SizedBox(
-            width: 32,
-            child: Center(
-              child: Text(
-                '$quantity',
-                key: Key('cart_qty_$itemId'),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 32),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Center(
+                child: Text(
+                  '$quantity',
+                  key: Key('cart_qty_$itemId'),
+                  maxLines: 1,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),

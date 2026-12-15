@@ -7,6 +7,7 @@ import '../../core/network/api_exception.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/product.dart';
+import '../../repositories/auth_repository.dart';
 import '../../repositories/cart_repository.dart';
 import '../../repositories/catalog_repository.dart';
 import '../../viewmodels/product_detail_view_model.dart';
@@ -44,31 +45,42 @@ class _ProductDetailSheet extends StatefulWidget {
 class _ProductDetailSheetState extends State<_ProductDetailSheet> {
   int _quantity = 1;
 
-  Future<void> _addToCart(BuildContext context, Product product) async {
+  Future<void> _addToCart(
+    BuildContext context,
+    Product product,
+    int quantity,
+  ) async {
     final loggedIn = await LoginView.ensureLoggedIn(
       context,
       subtitle: 'Masuk dulu untuk menambahkan produk ke keranjang.',
     );
     if (!loggedIn || !context.mounted) return;
 
+    if (context.read<AuthRepository>().isAdmin) {
+      Navigator.of(context).pop();
+      return;
+    }
+
     final cartRepository = context.read<CartRepository>();
     final messenger = ScaffoldMessenger.of(context);
-    final quantity = _quantity;
 
-    // Tutup sheet seketika tanpa jeda loading; request tetap diproses backend
-    // di latar belakang lalu hasilnya menyinkronkan badge & tab Keranjang.
+    // Tutup sheet seketika tanpa jeda loading; pesan sukses baru tampil
+    // setelah server menerima permintaan agar tidak memberi konfirmasi palsu.
     Navigator.of(context).pop();
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text('Produk ditambahkan ke keranjang.')),
-      );
 
     unawaited(
       cartRepository
           .addItem(productId: product.id, quantity: quantity)
           .then<void>(
-            (_) {},
+            (_) {
+              messenger
+                ..hideCurrentSnackBar()
+                ..showSnackBar(
+                  const SnackBar(
+                    content: Text('Produk ditambahkan ke keranjang.'),
+                  ),
+                );
+            },
             onError: (Object error) {
               final message = error is ApiException
                   ? error.message
@@ -85,6 +97,9 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
   Widget build(BuildContext context) {
     final viewModel = context.watch<ProductDetailViewModel>();
     final product = viewModel.product;
+    final effectiveQuantity = product != null && product.stock > 0
+        ? _quantity.clamp(1, product.stock)
+        : 1;
     final theme = Theme.of(context);
     final maxHeight = MediaQuery.sizeOf(context).height * 0.9;
 
@@ -283,16 +298,18 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                           IconButton(
                             key: const Key('detail_qty_dec'),
                             tooltip: 'Kurangi jumlah',
-                            onPressed: _quantity <= 1
+                            onPressed: effectiveQuantity <= 1
                                 ? null
-                                : () => setState(() => _quantity--),
+                                : () => setState(
+                                    () => _quantity = effectiveQuantity - 1,
+                                  ),
                             icon: const Icon(Icons.remove_rounded, size: 18),
                           ),
                           SizedBox(
                             width: 28,
                             child: Center(
                               child: Text(
-                                '$_quantity',
+                                '$effectiveQuantity',
                                 key: const Key('detail_qty_value'),
                                 style: theme.textTheme.titleSmall,
                               ),
@@ -301,9 +318,11 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                           IconButton(
                             key: const Key('detail_qty_inc'),
                             tooltip: 'Tambah jumlah',
-                            onPressed: _quantity >= product.stock
+                            onPressed: effectiveQuantity >= product.stock
                                 ? null
-                                : () => setState(() => _quantity++),
+                                : () => setState(
+                                    () => _quantity = effectiveQuantity + 1,
+                                  ),
                             icon: const Icon(Icons.add_rounded, size: 18),
                           ),
                         ],
@@ -314,7 +333,11 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                       height: 54,
                       child: FilledButton.icon(
                         onPressed: product.isAvailable
-                            ? () => _addToCart(context, product)
+                            ? () => _addToCart(
+                                context,
+                                product,
+                                effectiveQuantity,
+                              )
                             : null,
                         icon: const Icon(
                           Icons.shopping_cart_outlined,

@@ -1,11 +1,20 @@
 // Tes fitur keranjang belanja: parsing model, tambah produk, ubah kuantitas,
-// hapus satu item, dan kosongkan keranjang.
+// hapus satu item, kosongkan keranjang, serta guard race condition & UI.
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:project_mola/app.dart';
+import 'package:project_mola/core/network/api_client.dart';
 import 'package:project_mola/models/cart.dart';
+import 'package:project_mola/repositories/auth_repository.dart';
+import 'package:project_mola/repositories/cart_repository.dart';
+import 'package:project_mola/services/auth_service.dart';
+import 'package:project_mola/services/cart_service.dart';
 
 import 'helpers/fakes.dart';
 
@@ -287,8 +296,8 @@ void main() {
         'Rp 10.998.000',
       );
 
-      // Tambah jumlah menjadi 3: kuantitas, subtotal, dan total harga langsung
-      // berubah seketika di UI, lalu setelah debounce mengirim PUT ke backend.
+      // Tambah jumlah menjadi 3: kuantitas, subtotal, total harga, dan badge
+      // NavigationBar langsung berubah seketika di UI sebelum debounce.
       await tester.tap(find.byKey(const Key('cart_inc_11')));
       await tester.pump();
       expect(
@@ -302,6 +311,13 @@ void main() {
       expect(
         tester.widget<Text>(find.byKey(const Key('cart_total_price'))).data,
         'Rp 16.497.000',
+      );
+      expect(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('3'),
+        ),
+        findsOneWidget,
       );
       await tester.pump(const Duration(milliseconds: 350));
       await tester.pumpAndSettle();
@@ -334,8 +350,24 @@ void main() {
         'Rp 10.998.000',
       );
 
-      // Hapus 1 item (DELETE /cart/items/11).
+      // Hapus 1 item memakai konfirmasi: Batal mempertahankan item, Hapus
+      // mengirim DELETE /cart/items/11.
       await tester.tap(find.byKey(const Key('cart_remove_11')));
+      await tester.pumpAndSettle();
+      expect(find.text('Hapus item?'), findsOneWidget);
+      await tester.tap(find.text('Batal'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('cart_item_11')), findsOneWidget);
+      expect(
+        server.fake.requests.where(
+          (r) => r.method == 'DELETE' && r.path == '/cart/items/11',
+        ),
+        isEmpty,
+      );
+
+      await tester.tap(find.byKey(const Key('cart_remove_11')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Hapus'));
       await tester.pumpAndSettle();
       expect(
         server.fake.requests.where(
@@ -393,4 +425,455 @@ void main() {
     expect(find.text('Keranjang berhasil dikosongkan.'), findsOneWidget);
     expect(find.text('Keranjang masih kosong'), findsOneWidget);
   });
+
+  test(
+    'GET /cart yang datang terlambat tidak menimpa hasil POST /cart/items',
+    () async {
+      final getCompleter = Completer<void>();
+      final adapter = _DelayedCartAdapter(getCompleter);
+      final storage = FakeTokenStorage('14|abc');
+      final api = ApiClient(
+        tokenStorage: storage,
+        dio: Dio()..httpClientAdapter = adapter,
+      );
+      final authRepo = AuthRepository(
+        service: AuthService(api),
+        tokenStorage: storage,
+      );
+      final cartRepo = CartRepository(
+        service: CartService(api),
+        authRepository: authRepo,
+      );
+      await authRepo.login(email: 'budi@example.com', password: 'password123');
+
+      // Mulai GET /cart (terlambat), lalu jalankan POST /cart/items lebih dulu selesai.
+      final fetchFuture = cartRepo.fetch();
+      await cartRepo.addItem(productId: 1, quantity: 2);
+      expect(cartRepo.current?.items, hasLength(1));
+      expect(cartRepo.totalItems, 2);
+
+      // GET /cart yang lama selesai belakangan (kosong) — harus diabaikan.
+      getCompleter.complete();
+      await fetchFuture;
+      expect(cartRepo.current?.items, hasLength(1));
+      expect(cartRepo.totalItems, 2);
+    },
+  );
+
+  testWidgets(
+    'item nonaktif menampilkan status dan menonaktifkan tombol tambah',
+    (tester) async {
+      final server = _CartServer(
+        initialItems: [
+          {
+            'id': 11,
+            'product': {
+              'id': 1,
+              'name': 'Produk Arsip',
+              'sku': 'SKU-ARSIP',
+              'image_url': null,
+              'is_active': false,
+            },
+            'quantity': 2,
+            'price': '50000.00',
+            'subtotal': 100000,
+          },
+        ],
+      );
+      await tester.pumpWidget(
+        MyApp(
+          tokenStorage: FakeTokenStorage('14|abc'),
+          dio: Dio()..httpClientAdapter = server.fake,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Keranjang'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Produk tidak aktif'), findsOneWidget);
+      final incButton = tester.widget<IconButton>(
+        find.byKey(const Key('cart_inc_11')),
+      );
+      expect(incButton.onPressed, isNull);
+    },
+  );
+
+  testWidgets(
+    'layar sempit dengan subtotal besar dan kuantitas 3 digit tidak overflow',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final server = _CartServer(
+        initialItems: [
+          {
+            'id': 11,
+            'product': {
+              'id': 1,
+              'name': 'Laptop Workstation Pro Sangat Panjang Namanya',
+              'sku': 'SKU-WORK-001',
+              'image_url': null,
+              'is_active': true,
+            },
+            'quantity': 120,
+            'price': '9990000.00',
+            'subtotal': 1198800000,
+          },
+        ],
+      );
+      await tester.pumpWidget(
+        MyApp(
+          tokenStorage: FakeTokenStorage('14|abc'),
+          dio: Dio()..httpClientAdapter = server.fake,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Keranjang'));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.widget<Text>(find.byKey(const Key('cart_qty_11'))).data,
+        '120',
+      );
+      expect(find.byKey(const Key('cart_subtotal_11')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'tamu yang login sebagai admin dari Tambah ke Keranjang tidak mengirim POST /cart/items',
+    (tester) async {
+      final storage = FakeTokenStorage();
+      final server = FakeServer((request) {
+        if (request.path == '/login') {
+          return (
+            200,
+            {
+              'success': true,
+              'data': {
+                'user': {
+                  'id': 1,
+                  'name': 'Admin Mola',
+                  'email': 'admin@tokodemo.test',
+                  'role': 'admin',
+                },
+                'token': '99|admin',
+                'token_type': 'Bearer',
+              },
+            },
+          );
+        }
+        if (request.path == '/categories') {
+          return (
+            200,
+            {
+              'success': true,
+              'data': [
+                {
+                  'id': 1,
+                  'name': 'Elektronik',
+                  'slug': 'elektronik',
+                  'is_active': true,
+                },
+              ],
+              'pagination': {
+                'current_page': 1,
+                'per_page': 10,
+                'total': 1,
+                'last_page': 1,
+              },
+            },
+          );
+        }
+        if (request.path == '/products') {
+          return (
+            200,
+            {
+              'success': true,
+              'data': [_product],
+              'pagination': {
+                'current_page': 1,
+                'per_page': 10,
+                'total': 1,
+                'last_page': 1,
+              },
+            },
+          );
+        }
+        if (request.path == '/products/1') {
+          return (200, {'success': true, 'data': _product});
+        }
+        return (200, {'success': true, 'data': <Object>[]});
+      });
+
+      await tester.pumpWidget(
+        MyApp(
+          tokenStorage: storage,
+          dio: Dio()..httpClientAdapter = server,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Samsung Galaxy A55'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.widgetWithText(FilledButton, 'Tambah ke Keranjang'),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const Key('login_email')),
+        'admin@tokodemo.test',
+      );
+      await tester.enterText(
+        find.byKey(const Key('login_password')),
+        'password123',
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Panel Admin'), findsOneWidget);
+      expect(
+        server.requests.where((r) => r.path == '/cart/items'),
+        isEmpty,
+      );
+      expect(find.text('Produk ditambahkan ke keranjang.'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'gagal tambah ke keranjang hanya menampilkan error, bukan pesan sukses',
+    (tester) async {
+      final server = FakeServer((request) {
+        if (request.path == '/profile') {
+          return (
+            200,
+            {
+              'success': true,
+              'data': {'user': _user},
+            },
+          );
+        }
+        if (request.path == '/categories') {
+          return (
+            200,
+            {
+              'success': true,
+              'data': [
+                {
+                  'id': 1,
+                  'name': 'Elektronik',
+                  'slug': 'elektronik',
+                  'is_active': true,
+                },
+              ],
+              'pagination': {
+                'current_page': 1,
+                'per_page': 10,
+                'total': 1,
+                'last_page': 1,
+              },
+            },
+          );
+        }
+        if (request.path == '/products') {
+          return (
+            200,
+            {
+              'success': true,
+              'data': [_product],
+              'pagination': {
+                'current_page': 1,
+                'per_page': 10,
+                'total': 1,
+                'last_page': 1,
+              },
+            },
+          );
+        }
+        if (request.path == '/products/1') {
+          return (200, {'success': true, 'data': _product});
+        }
+        if (request.method == 'GET' && request.path == '/cart') {
+          return (
+            200,
+            {
+              'success': true,
+              'data': {
+                'id': 7,
+                'status': 'active',
+                'total_items': 0,
+                'total_price': 0,
+                'items': <Object>[],
+              },
+            },
+          );
+        }
+        if (request.method == 'POST' && request.path == '/cart/items') {
+          return (422, {'success': false, 'message': 'Stok tidak mencukupi.'});
+        }
+        return (404, {'success': false, 'message': 'Not found'});
+      });
+
+      await tester.pumpWidget(
+        MyApp(
+          tokenStorage: FakeTokenStorage('14|abc'),
+          dio: Dio()..httpClientAdapter = server,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Samsung Galaxy A55'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.widgetWithText(FilledButton, 'Tambah ke Keranjang'),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Stok tidak mencukupi.'), findsOneWidget);
+      expect(find.text('Produk ditambahkan ke keranjang.'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'banner error ubah kuantitas hilang setelah refresh keranjang',
+    (tester) async {
+      var failPut = true;
+      final baseServer = _CartServer(
+        initialItems: [
+          {
+            'id': 11,
+            'product': {
+              'id': 1,
+              'name': 'Samsung Galaxy A55',
+              'sku': 'HP-SAM-A55-001',
+              'image_url': null,
+              'is_active': true,
+            },
+            'quantity': 2,
+            'price': '5499000.00',
+            'subtotal': 10998000,
+          },
+        ],
+      );
+      final server = FakeServer((request) {
+        if (failPut &&
+            request.method == 'PUT' &&
+            request.path.startsWith('/cart/items/')) {
+          return (422, {'success': false, 'message': 'Melebihi stok tersedia.'});
+        }
+        return baseServer.fake.handle(request);
+      });
+
+      await tester.pumpWidget(
+        MyApp(
+          tokenStorage: FakeTokenStorage('14|abc'),
+          dio: Dio()..httpClientAdapter = server,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Keranjang'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('cart_inc_11')));
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Melebihi stok tersedia.'), findsOneWidget);
+
+      // Refresh (tarik ke bawah pada RefreshIndicator) harus membersihkan banner error.
+      failPut = false;
+      await tester.fling(
+        find.byKey(const Key('cart_item_11')),
+        const Offset(0, 300),
+        1000,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Melebihi stok tersedia.'), findsNothing);
+    },
+  );
+}
+
+class _DelayedCartAdapter implements HttpClientAdapter {
+  _DelayedCartAdapter(this.getCompleter);
+
+  final Completer<void> getCompleter;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    await requestStream?.drain<void>();
+    if (options.method == 'POST' && options.path == '/login') {
+      return ResponseBody.fromString(
+        jsonEncode({
+          'success': true,
+          'data': {'user': _user, 'token': '14|abc'},
+        }),
+        200,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    }
+    if (options.method == 'GET' && options.path == '/cart') {
+      await getCompleter.future;
+      return ResponseBody.fromString(
+        jsonEncode({
+          'success': true,
+          'data': {
+            'id': 7,
+            'status': 'active',
+            'total_items': 0,
+            'total_price': 0,
+            'items': <Object>[],
+          },
+        }),
+        200,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    }
+    return ResponseBody.fromString(
+      jsonEncode({
+        'success': true,
+        'data': {
+          'id': 7,
+          'status': 'active',
+          'total_items': 2,
+          'total_price': 10998000,
+          'items': [
+            {
+              'id': 11,
+              'product': {
+                'id': 1,
+                'name': 'Samsung Galaxy A55',
+                'sku': 'HP-SAM-A55-001',
+                'image_url': null,
+                'is_active': true,
+              },
+              'quantity': 2,
+              'price': '5499000.00',
+              'subtotal': 10998000,
+            },
+          ],
+        },
+      }),
+      200,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
 }

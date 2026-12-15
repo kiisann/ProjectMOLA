@@ -418,6 +418,19 @@ void main() {
     expect(find.text('Notifikasi Baru'), findsOneWidget);
     expect(find.text('Sisa 3'), findsOneWidget);
     expect(find.text('Produk Diperbarui'), findsOneWidget);
+    expect(find.textContaining('Admin Mola'), findsOneWidget);
+    // Tombol Aksi Cepat duplikat sudah dihapus.
+    expect(find.widgetWithText(OutlinedButton, 'Produk'), findsNothing);
+    expect(find.widgetWithText(OutlinedButton, 'Kategori'), findsNothing);
+    expect(find.widgetWithText(OutlinedButton, 'Aktivitas'), findsNothing);
+    // Badge notifikasi belum dibaca di NavigationBar tampil (1).
+    expect(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('1'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('admin dapat menambah, mengubah, dan menghapus produk', (
@@ -852,5 +865,124 @@ void main() {
     await tester.tap(find.byKey(const Key('histories_load_more')));
     await tester.pumpAndSettle();
     expect(find.text('Riwayat Halaman 2'), findsOneWidget);
+  });
+
+  testWidgets('dashboard admin mengecualikan produk nonaktif dari stok menipis dan menampilkan jumlah habis', (
+    tester,
+  ) async {
+    final server = _AdminFakeServer()
+      ..products.addAll([
+        {
+          'id': 3,
+          'category': {'id': 1, 'name': 'Elektronik', 'slug': 'elektronik'},
+          'name': 'Produk Arsip Habis',
+          'slug': 'produk-arsip-habis',
+          'sku': 'SKU-0003',
+          'price': '100000.00',
+          'stock': 0,
+          'weight': '200.00',
+          'is_active': false,
+        },
+        {
+          'id': 4,
+          'category': {'id': 1, 'name': 'Elektronik', 'slug': 'elektronik'},
+          'name': 'Keyboard Habis',
+          'slug': 'keyboard-habis',
+          'sku': 'SKU-0004',
+          'price': '350000.00',
+          'stock': 0,
+          'weight': '500.00',
+          'is_active': true,
+        },
+      ]);
+    await _pumpAdminApp(tester, server);
+
+    expect(find.text('Keyboard Habis'), findsOneWidget);
+    expect(find.text('1 habis'), findsOneWidget);
+    expect(find.text('Produk Arsip Habis'), findsNothing);
+  });
+
+  testWidgets('mengetuk item stok menipis di dashboard membuka edit produk', (
+    tester,
+  ) async {
+    final server = _AdminFakeServer();
+    await _pumpAdminApp(tester, server);
+
+    final lowStockRow = find.byKey(const Key('dashboard_low_stock_1'));
+    await tester.scrollUntilVisible(
+      lowStockRow,
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(lowStockRow);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit Produk'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('admin_product_stock')), '20');
+    final saveButton = find.widgetWithText(FilledButton, 'Simpan Perubahan');
+    await tester.ensureVisible(saveButton);
+    await tester.tap(saveButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Produk berhasil diperbarui.'), findsOneWidget);
+    expect(find.text('Semua stok produk masih aman.'), findsOneWidget);
+  });
+
+  testWidgets('error parsial notifikasi dan riwayat di dashboard tidak menghapus data utama', (
+    tester,
+  ) async {
+    final baseServer = _AdminFakeServer();
+    final server = FakeServer((request) {
+      if (request.path == '/notifications') {
+        return (500, {'message': 'Server notifikasi bermasalah.'});
+      }
+      if (request.path == '/histories') {
+        return (500, {'message': 'Riwayat sedang gangguan.'});
+      }
+      return baseServer.fake.handle(request);
+    });
+
+    await tester.pumpWidget(
+      MyApp(
+        tokenStorage: FakeTokenStorage('99|admin'),
+        dio: Dio()..httpClientAdapter = server,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Total Produk'), findsOneWidget);
+    expect(find.text('Total Kategori'), findsOneWidget);
+    expect(find.text('Gagal memuat'), findsOneWidget);
+    expect(find.text('Server sedang bermasalah. Coba lagi nanti.'), findsOneWidget);
+    expect(find.text('Belum ada riwayat aktivitas.'), findsNothing);
+  });
+
+  testWidgets('tambah kategori hanya menyegarkan kategori di dashboard tanpa fetch ulang produk', (
+    tester,
+  ) async {
+    final server = _AdminFakeServer();
+    await _pumpAdminApp(tester, server);
+
+    final initialProductFetches = server.fake.requests
+        .where((r) => r.method == 'GET' && r.path == '/products')
+        .length;
+
+    await _tapNavTab(tester, 'Kategori');
+    await tester.tap(find.text('Tambah Kategori'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('admin_category_name')),
+      'Hobi',
+    );
+    final addButton = find.widgetWithText(FilledButton, 'Tambah Kategori');
+    await tester.ensureVisible(addButton);
+    await tester.tap(addButton);
+    await tester.pumpAndSettle();
+
+    final afterCategoryAddProductFetches = server.fake.requests
+        .where((r) => r.method == 'GET' && r.path == '/products')
+        .length;
+    expect(afterCategoryAddProductFetches, initialProductFetches);
   });
 }

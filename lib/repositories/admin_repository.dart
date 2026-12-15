@@ -26,9 +26,11 @@ class AdminRepository extends ChangeNotifier {
 
   int _productsVersion = 0;
   int _categoriesVersion = 0;
+  int _unreadNotificationsCount = 0;
 
   int get productsVersion => _productsVersion;
   int get categoriesVersion => _categoriesVersion;
+  int get unreadNotificationsCount => _unreadNotificationsCount;
 
   static String slugify(String input) {
     final normalized = input
@@ -60,13 +62,17 @@ class AdminRepository extends ChangeNotifier {
     var page = 1;
 
     while (current.hasNextPage && page < _maxAutoPages) {
-      final next = await fetchPage(page + 1);
-      if (next.items.isEmpty || next.currentPage <= current.currentPage) {
+      try {
+        final next = await fetchPage(page + 1);
+        if (next.items.isEmpty || next.currentPage <= current.currentPage) {
+          break;
+        }
+        items.addAll(next.items);
+        current = next;
+        page = next.currentPage;
+      } catch (_) {
         break;
       }
-      items.addAll(next.items);
-      current = next;
-      page = next.currentPage;
     }
 
     return PagedResult(items: items, pagination: first.pagination);
@@ -236,10 +242,18 @@ class AdminRepository extends ChangeNotifier {
       isRead: isRead,
       page: page,
     );
-    return PagedResult(
+    final result = PagedResult(
       items: _parseList(response.data, AdminNotification.fromJson),
       pagination: response.pagination,
     );
+    if (isRead == false && page == 1) {
+      final count = result.pagination?.total ?? result.items.length;
+      if (_unreadNotificationsCount != count) {
+        _unreadNotificationsCount = count;
+        notifyListeners();
+      }
+    }
+    return result;
   }
 
   Future<PagedResult<ActivityHistory>> fetchHistories({int page = 1}) async {

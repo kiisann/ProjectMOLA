@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../repositories/admin_repository.dart';
 import '../profile/profile_view.dart';
 import 'admin_activity_view.dart';
 import 'admin_categories_view.dart';
@@ -23,6 +25,10 @@ class _AdminHomeViewState extends State<AdminHomeView> {
 
   @override
   Widget build(BuildContext context) {
+    final unreadCount = context.select<AdminRepository, int>(
+      (repo) => repo.unreadNotificationsCount,
+    );
+
     return Scaffold(
       body: IndexedStack(
         index: _currentIndex,
@@ -48,28 +54,36 @@ class _AdminHomeViewState extends State<AdminHomeView> {
         child: NavigationBar(
           selectedIndex: _currentIndex,
           onDestinationSelected: _select,
-          destinations: const [
-            NavigationDestination(
+          destinations: [
+            const NavigationDestination(
               icon: Icon(Icons.dashboard_outlined),
               selectedIcon: Icon(Icons.dashboard_rounded),
               label: 'Dashboard',
             ),
-            NavigationDestination(
+            const NavigationDestination(
               icon: Icon(Icons.inventory_2_outlined),
               selectedIcon: Icon(Icons.inventory_2_rounded),
               label: 'Produk',
             ),
-            NavigationDestination(
+            const NavigationDestination(
               icon: Icon(Icons.category_outlined),
               selectedIcon: Icon(Icons.category_rounded),
               label: 'Kategori',
             ),
             NavigationDestination(
-              icon: Icon(Icons.notifications_outlined),
-              selectedIcon: Icon(Icons.notifications_rounded),
+              icon: Badge.count(
+                count: unreadCount,
+                isLabelVisible: unreadCount > 0,
+                child: const Icon(Icons.notifications_outlined),
+              ),
+              selectedIcon: Badge.count(
+                count: unreadCount,
+                isLabelVisible: unreadCount > 0,
+                child: const Icon(Icons.notifications_rounded),
+              ),
               label: 'Aktivitas',
             ),
-            NavigationDestination(
+            const NavigationDestination(
               icon: Icon(Icons.person_outline_rounded),
               selectedIcon: Icon(Icons.person_rounded),
               label: 'Profil',

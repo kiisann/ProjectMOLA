@@ -8,9 +8,17 @@ import 'base_view_model.dart';
 
 /// Mengelola data ringkasan untuk Dashboard Admin.
 class AdminDashboardViewModel extends BaseViewModel {
-  AdminDashboardViewModel(this._repository);
+  AdminDashboardViewModel(this._repository)
+    : _seenProductsVersion = _repository.productsVersion,
+      _seenCategoriesVersion = _repository.categoriesVersion {
+    _repository.addListener(_onAdminDataChanged);
+  }
 
   final AdminRepository _repository;
+
+  int _seenProductsVersion;
+  int _seenCategoriesVersion;
+  bool _needsReload = false;
 
   bool _hasLoaded = false;
   int _totalProducts = 0;
@@ -29,12 +37,35 @@ class AdminDashboardViewModel extends BaseViewModel {
       _lowStockProducts.where((p) => p.stock <= 0).length;
   List<ActivityHistory> get recentHistories => _recentHistories;
 
-  Future<void> load() => runTask(_fetchDashboard);
+  Future<void> load() async {
+    await runTask(_fetchDashboard);
+    if (_needsReload) {
+      _needsReload = false;
+      await load();
+    }
+  }
 
   Future<void> refresh() => load();
 
+  void _onAdminDataChanged() {
+    if (_repository.productsVersion == _seenProductsVersion &&
+        _repository.categoriesVersion == _seenCategoriesVersion) {
+      return;
+    }
+    _seenProductsVersion = _repository.productsVersion;
+    _seenCategoriesVersion = _repository.categoriesVersion;
+    if (isLoading) {
+      _needsReload = true;
+    } else {
+      refresh();
+    }
+  }
+
   Future<void> _fetchDashboard() async {
-    final productsFuture = _repository.fetchProducts(page: 1);
+    _seenProductsVersion = _repository.productsVersion;
+    _seenCategoriesVersion = _repository.categoriesVersion;
+
+    final productsFuture = _repository.fetchAllProducts();
     final categoriesFuture = _repository.fetchCategories(page: 1);
     final notificationsFuture = _safeFetch(
       () => _repository.fetchNotifications(isRead: false, page: 1),
@@ -76,5 +107,11 @@ class AdminDashboardViewModel extends BaseViewModel {
     } catch (_) {
       return null;
     }
+  }
+
+  @override
+  void dispose() {
+    _repository.removeListener(_onAdminDataChanged);
+    super.dispose();
   }
 }

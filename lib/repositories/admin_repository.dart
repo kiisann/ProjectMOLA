@@ -1,6 +1,5 @@
-import 'dart:typed_data';
-
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' hide Category;
 
 import '../core/network/api_exception.dart';
 import '../core/utils/image_format.dart';
@@ -12,15 +11,24 @@ import '../services/admin_service.dart';
 import 'catalog_repository.dart';
 
 /// Mengelola data untuk fitur admin (CRUD kategori/produk, notifikasi,
-/// dan riwayat aktivitas).
-class AdminRepository {
+/// dan riwayat aktivitas). Memberi tahu pendengar saat data kategori atau produk
+/// berubah agar tab lain ikut menyegarkan tampilan.
+class AdminRepository extends ChangeNotifier {
   AdminRepository({
     required this._service,
     required this._catalogRepository,
   });
 
+  static const int _maxAutoPages = 20;
+
   final AdminService _service;
   final CatalogRepository _catalogRepository;
+
+  int _productsVersion = 0;
+  int _categoriesVersion = 0;
+
+  int get productsVersion => _productsVersion;
+  int get categoriesVersion => _categoriesVersion;
 
   static String slugify(String input) {
     final normalized = input
@@ -34,8 +42,35 @@ class AdminRepository {
   Future<PagedResult<Category>> fetchCategories({int page = 1}) =>
       _catalogRepository.fetchCategories(page: page);
 
+  Future<PagedResult<Category>> fetchAllCategories() =>
+      _fetchAllPages((page) => fetchCategories(page: page));
+
   Future<PagedResult<Product>> fetchProducts({int page = 1}) =>
       _catalogRepository.fetchProducts(page: page);
+
+  Future<PagedResult<Product>> fetchAllProducts() =>
+      _fetchAllPages((page) => fetchProducts(page: page));
+
+  Future<PagedResult<T>> _fetchAllPages<T>(
+    Future<PagedResult<T>> Function(int page) fetchPage,
+  ) async {
+    final first = await fetchPage(1);
+    final items = [...first.items];
+    var current = first;
+    var page = 1;
+
+    while (current.hasNextPage && page < _maxAutoPages) {
+      final next = await fetchPage(page + 1);
+      if (next.items.isEmpty || next.currentPage <= current.currentPage) {
+        break;
+      }
+      items.addAll(next.items);
+      current = next;
+      page = next.currentPage;
+    }
+
+    return PagedResult(items: items, pagination: first.pagination);
+  }
 
   Future<PagedResult<Product>> searchProducts({
     required String keyword,
@@ -54,7 +89,10 @@ class AdminRepository {
       'description': description,
       'is_active': isActive,
     });
-    return _parseSingle(response.data, Category.fromJson);
+    final created = _parseSingle(response.data, Category.fromJson);
+    _categoriesVersion++;
+    notifyListeners();
+    return created;
   }
 
   Future<Category?> updateCategory(
@@ -70,10 +108,17 @@ class AdminRepository {
       'description': description,
       'is_active': isActive,
     });
-    return _parseSingle(response.data, Category.fromJson);
+    final updated = _parseSingle(response.data, Category.fromJson);
+    _categoriesVersion++;
+    notifyListeners();
+    return updated;
   }
 
-  Future<void> deleteCategory(int id) => _service.deleteCategory(id);
+  Future<void> deleteCategory(int id) async {
+    await _service.deleteCategory(id);
+    _categoriesVersion++;
+    notifyListeners();
+  }
 
   Future<Product?> createProduct({
     required int categoryId,
@@ -116,7 +161,10 @@ class AdminRepository {
       };
     }
     final response = await _service.createProduct(payload);
-    return _parseSingle(response.data, Product.fromJson);
+    final created = _parseSingle(response.data, Product.fromJson);
+    _productsVersion++;
+    notifyListeners();
+    return created;
   }
 
   Future<Product?> updateProduct(
@@ -161,7 +209,10 @@ class AdminRepository {
             'description': description,
             'is_active': isActive,
           });
-    return _parseSingle(response.data, Product.fromJson);
+    final updated = _parseSingle(response.data, Product.fromJson);
+    _productsVersion++;
+    notifyListeners();
+    return updated;
   }
 
   MultipartFile _buildImagePart(Uint8List bytes, ImageFormat format) =>
@@ -171,7 +222,11 @@ class AdminRepository {
         contentType: DioMediaType('image', format.mimeSubtype),
       );
 
-  Future<void> deleteProduct(int id) => _service.deleteProduct(id);
+  Future<void> deleteProduct(int id) async {
+    await _service.deleteProduct(id);
+    _productsVersion++;
+    notifyListeners();
+  }
 
   Future<PagedResult<AdminNotification>> fetchNotifications({
     bool? isRead,

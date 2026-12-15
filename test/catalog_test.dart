@@ -454,4 +454,117 @@ void main() {
     );
     expect(find.text('Produk Halaman 2'), findsOneWidget);
   });
+
+  testWidgets('filter harga memvalidasi input dan ter-reset saat pencarian dihapus', (
+    tester,
+  ) async {
+    final server = _FakeServer((request) {
+      if (request.path == '/profile') {
+        return (
+          200,
+          {
+            'success': true,
+            'data': {'user': _user},
+          },
+        );
+      }
+      if (request.path == '/categories') {
+        return (
+          200,
+          {
+            'success': true,
+            'data': _categories,
+            'pagination': {
+              'current_page': 1,
+              'per_page': 10,
+              'total': 2,
+              'last_page': 1,
+            },
+          },
+        );
+      }
+      if (request.path == '/products' || request.path == '/products/search') {
+        return (
+          200,
+          {
+            'success': true,
+            'data': [
+              _productJson(
+                id: 4,
+                name: 'Charger GaN 65W',
+                categoryId: 1,
+                categoryName: 'Elektronik',
+                price: '250000.00',
+              ),
+            ],
+            'pagination': {
+              'current_page': 1,
+              'per_page': 10,
+              'total': 1,
+              'last_page': 1,
+            },
+          },
+        );
+      }
+      return (404, {'success': false, 'message': 'Not found'});
+    });
+
+    await tester.pumpWidget(
+      MyApp(
+        tokenStorage: _FakeTokenStorage('14|abc'),
+        dio: Dio()..httpClientAdapter = server,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const Key('catalog_search')), 'charger');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Filter harga'));
+    await tester.pumpAndSettle();
+
+    // Harga negatif ditolak.
+    await tester.enterText(find.byKey(const Key('price_filter_min')), '-100');
+    await tester.tap(find.widgetWithText(FilledButton, 'Terapkan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Harga minimum tidak valid.'), findsOneWidget);
+
+    // Harga maksimum lebih kecil dari minimum ditolak.
+    await tester.enterText(find.byKey(const Key('price_filter_min')), '500000');
+    await tester.enterText(find.byKey(const Key('price_filter_max')), '100000');
+    await tester.tap(find.widgetWithText(FilledButton, 'Terapkan'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Harga maksimum tidak boleh kurang dari minimum.'),
+      findsOneWidget,
+    );
+
+    // Input valid diterapkan.
+    await tester.enterText(find.byKey(const Key('price_filter_min')), '100000');
+    await tester.enterText(find.byKey(const Key('price_filter_max')), '500000');
+    await tester.tap(find.widgetWithText(FilledButton, 'Terapkan'));
+    await tester.pumpAndSettle();
+
+    final badgeBeforeClear = tester.widget<Badge>(find.byType(Badge).first);
+    expect(badgeBeforeClear.isLabelVisible, isTrue);
+
+    // Hapus pencarian harus ikut mereset filter harga.
+    await tester.tap(find.byTooltip('Hapus pencarian'));
+    await tester.pumpAndSettle();
+
+    final badgeAfterClear = tester.widget<Badge>(find.byType(Badge).first);
+    expect(badgeAfterClear.isLabelVisible, isFalse);
+
+    // Cari ulang tanpa buka dialog: tidak boleh membawa filter harga lama.
+    await tester.enterText(find.byKey(const Key('catalog_search')), 'laptop');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+
+    final lastSearch = server.requests.lastWhere(
+      (r) => r.path == '/products/search',
+    );
+    expect(lastSearch.queryParameters.containsKey('min_price'), isFalse);
+    expect(lastSearch.queryParameters.containsKey('max_price'), isFalse);
+  });
 }

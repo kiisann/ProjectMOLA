@@ -196,8 +196,12 @@ class _EditProfileFormState extends State<_EditProfileForm> {
                                   : IconButton(
                                       tooltip: 'Kosongkan tanggal lahir',
                                       icon: const Icon(Icons.close_rounded),
-                                      onPressed: () =>
-                                          setState(() => _birthDate = null),
+                                      onPressed: () {
+                                        setState(() => _birthDate = null);
+                                        context
+                                            .read<EditProfileViewModel>()
+                                            .clearError();
+                                      },
                                     ),
                             ),
                             isEmpty: _birthDate == null,

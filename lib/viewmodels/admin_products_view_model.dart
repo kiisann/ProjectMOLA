@@ -10,10 +10,14 @@ import 'base_view_model.dart';
 
 /// Mengelola daftar produk admin: pencarian, pagination, dan hapus produk.
 class AdminProductsViewModel extends BaseViewModel {
-  AdminProductsViewModel(this._repository);
+  AdminProductsViewModel(this._repository)
+    : _seenCategoriesVersion = _repository.categoriesVersion {
+    _repository.addListener(_onAdminDataChanged);
+  }
 
   final AdminRepository _repository;
 
+  int _seenCategoriesVersion;
   List<Product> _products = const [];
   List<Category> _categories = const [];
   String _keyword = '';
@@ -30,8 +34,9 @@ class AdminProductsViewModel extends BaseViewModel {
   String? get loadMoreError => _loadMoreError;
 
   Future<void> init() => runTask(() async {
+    _seenCategoriesVersion = _repository.categoriesVersion;
     final results = await Future.wait([
-      _repository.fetchCategories(page: 1),
+      _repository.fetchAllCategories(),
       _fetchPage(1),
     ]);
     final categoryResult = results[0] as PagedResult<Category>;
@@ -41,8 +46,9 @@ class AdminProductsViewModel extends BaseViewModel {
   });
 
   Future<void> refresh() => runTask(() async {
+    _seenCategoriesVersion = _repository.categoriesVersion;
     final results = await Future.wait([
-      _repository.fetchCategories(page: 1),
+      _repository.fetchAllCategories(),
       _fetchPage(1),
     ]);
     final categoryResult = results[0] as PagedResult<Category>;
@@ -50,6 +56,22 @@ class AdminProductsViewModel extends BaseViewModel {
     _categories = categoryResult.items;
     _applyFirstPage(productResult);
   });
+
+  void _onAdminDataChanged() {
+    if (_repository.categoriesVersion == _seenCategoriesVersion) return;
+    _seenCategoriesVersion = _repository.categoriesVersion;
+    _reloadCategories();
+  }
+
+  Future<void> _reloadCategories() async {
+    try {
+      final result = await _repository.fetchAllCategories();
+      _categories = result.items;
+      notifyListeners();
+    } catch (_) {
+      // Tetap pertahankan daftar kategori terakhir bila gagal menyegarkan.
+    }
+  }
 
   Future<void> search(String keyword) {
     _keyword = keyword.trim();
@@ -97,6 +119,12 @@ class AdminProductsViewModel extends BaseViewModel {
     _currentPage = result.currentPage;
     _hasNextPage = result.hasNextPage;
     _loadMoreError = null;
+  }
+
+  @override
+  void dispose() {
+    _repository.removeListener(_onAdminDataChanged);
+    super.dispose();
   }
 }
 

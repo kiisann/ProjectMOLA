@@ -78,8 +78,23 @@ class _ProductFormBodyState extends State<_ProductFormBody> {
   late final _description = TextEditingController(
     text: widget.product?.description,
   );
-  late int? _categoryId =
-      widget.product?.category?.id ?? widget.categories.firstOrNull?.id;
+  List<Category> get _dropdownCategories {
+    final productCategory = widget.product?.category;
+    if (productCategory == null ||
+        widget.categories.any((c) => c.id == productCategory.id)) {
+      return widget.categories;
+    }
+    return [productCategory, ...widget.categories];
+  }
+
+  late int? _categoryId = () {
+    final categories = _dropdownCategories;
+    final currentId = widget.product?.category?.id;
+    if (currentId != null && categories.any((c) => c.id == currentId)) {
+      return currentId;
+    }
+    return categories.firstOrNull?.id;
+  }();
   late bool _isActive = widget.product?.isActive ?? true;
   Uint8List? _imageBytes;
 
@@ -294,7 +309,7 @@ class _ProductFormBodyState extends State<_ProductFormBody> {
                             prefixIcon: Icon(Icons.category_outlined),
                           ),
                           items: [
-                            for (final category in widget.categories)
+                            for (final category in _dropdownCategories)
                               DropdownMenuItem(
                                 value: category.id,
                                 child: Text(category.name),

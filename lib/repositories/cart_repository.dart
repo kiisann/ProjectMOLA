@@ -1,23 +1,32 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../core/network/api_exception.dart';
 import '../models/cart.dart';
 import '../services/cart_service.dart';
 import 'auth_repository.dart';
+import 'catalog_repository.dart';
 
 /// Mengelola data keranjang aktif pengguna dan menyinkronkannya ke seluruh
 /// tampilan (tab Keranjang, badge navigasi, dan detail produk).
 class CartRepository extends ChangeNotifier {
-  CartRepository({required this._service, required this._authRepository}) {
+  CartRepository({
+    required this._service,
+    required this._authRepository,
+    this._catalogRepository,
+  }) {
     _authRepository.addListener(_onAuthChanged);
   }
 
   final CartService _service;
   final AuthRepository _authRepository;
+  final CatalogRepository? _catalogRepository;
 
   Cart? _current;
   int? _ownerUserId;
-  int? _optimisticTotalItems;
+  int? _optimisticProductCount;
+  final Map<int, int> _productStocks = <int, int>{};
   int _requestSeq = 0;
   int _appliedSeq = 0;
   int _mutationSeq = 0;
@@ -31,14 +40,45 @@ class CartRepository extends ChangeNotifier {
     return _current;
   }
 
-  /// Jumlah total item di keranjang pengguna yang sedang login.
-  int get totalItems => _optimisticTotalItems ?? current?.totalItems ?? 0;
+  /// Jumlah total unit item di keranjang pengguna yang sedang login.
+  int get totalItems => current?.totalItems ?? 0;
 
-  /// Mengatur pratinjau jumlah item pada badge navigasi sebelum respons
+  /// Banyaknya jenis/baris produk di keranjang pengguna yang sedang login
+  /// (dipakai untuk badge navigasi).
+  int get productCount => _optimisticProductCount ?? current?.productCount ?? 0;
+
+  /// Jumlah kuantitas suatu produk yang saat ini sudah berada di keranjang.
+  int quantityForProduct(int productId) {
+    final items = current?.items;
+    if (items == null) return 0;
+    var total = 0;
+    for (final item in items) {
+      if (item.product.id == productId) {
+        total += item.quantity;
+      }
+    }
+    return total;
+  }
+
+  /// Stok terakhir yang diketahui untuk suatu produk, atau null bila belum
+  /// tersedia.
+  int? stockForProduct(int productId) => _productStocks[productId];
+
+  /// Menyimpan informasi stok produk terbaru (misalnya dari detail produk atau
+  /// sinkronisasi katalog).
+  void rememberProductStock(int productId, int stock) {
+    if (_disposed || productId <= 0 || _productStocks[productId] == stock) {
+      return;
+    }
+    _productStocks[productId] = stock;
+    notifyListeners();
+  }
+
+  /// Mengatur pratinjau jumlah jenis produk pada badge navigasi sebelum respons
   /// backend selesai disinkronkan.
-  void setOptimisticTotalItems(int? count) {
-    if (_disposed || _optimisticTotalItems == count) return;
-    _optimisticTotalItems = count;
+  void setOptimisticProductCount(int? count) {
+    if (_disposed || _optimisticProductCount == count) return;
+    _optimisticProductCount = count;
     notifyListeners();
   }
 
@@ -50,7 +90,46 @@ class CartRepository extends ChangeNotifier {
     if (cart == null) {
       throw const ApiException('Respons server tidak dikenali.');
     }
-    return _remember(cart, userId, seq, isFetch: true);
+    final remembered = _remember(cart, userId, seq, isFetch: true);
+    if (identical(_current, remembered)) {
+      await syncProductStocks(remembered);
+    }
+    return remembered;
+  }
+
+  /// Mengambil stok terbaru untuk setiap produk aktif di keranjang karena
+  /// endpoint `GET /cart` belum menyertakan field `stock`.
+  Future<void> syncProductStocks([Cart? targetCart]) async {
+    final catalog = _catalogRepository;
+    final cart = targetCart ?? current;
+    if (catalog == null || cart == null || cart.items.isEmpty) return;
+
+    final productIds = <int>{
+      for (final item in cart.items)
+        if (!item.product.isMissing && item.product.id > 0) item.product.id,
+    };
+    if (productIds.isEmpty) return;
+
+    var changed = false;
+    await Future.wait([
+      for (final productId in productIds)
+        catalog
+            .fetchProductDetail(productId)
+            .then((product) {
+              if (_disposed) return;
+              if (_productStocks[productId] != product.stock) {
+                _productStocks[productId] = product.stock;
+                changed = true;
+              }
+            })
+            .catchError((Object _) {
+              // Gagal mengambil stok satu produk tidak boleh menggagalkan tampilan keranjang.
+            }),
+    ]);
+
+    if (changed && !_disposed) {
+      notifyListeners();
+    }
   }
 
   Future<Cart> addItem({required int productId, int quantity = 1}) async {
@@ -131,6 +210,11 @@ class CartRepository extends ChangeNotifier {
     _appliedSeq = seq;
     _current = cart;
     _ownerUserId = _authRepository.currentUser?.id;
+    for (final item in cart.items) {
+      if (item.product.stock case final stock? when item.product.id > 0) {
+        _productStocks[item.product.id] = stock;
+      }
+    }
     if (!_disposed) notifyListeners();
     return cart;
   }
@@ -141,12 +225,14 @@ class CartRepository extends ChangeNotifier {
       final hadState =
           _current != null ||
           _ownerUserId != null ||
-          _optimisticTotalItems != null ||
+          _optimisticProductCount != null ||
+          _productStocks.isNotEmpty ||
           _appliedSeq != 0 ||
           _mutationSeq != 0;
       _current = null;
       _ownerUserId = null;
-      _optimisticTotalItems = null;
+      _optimisticProductCount = null;
+      _productStocks.clear();
       _appliedSeq = 0;
       _mutationSeq = 0;
       if (hadState && !_disposed) {

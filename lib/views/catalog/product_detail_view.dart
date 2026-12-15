@@ -63,6 +63,7 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
 
     final cartRepository = context.read<CartRepository>();
     final messenger = ScaffoldMessenger.of(context);
+    cartRepository.rememberProductStock(product.id, product.stock);
 
     // Tutup sheet seketika tanpa jeda loading; pesan sukses baru tampil
     // setelah server menerima permintaan agar tidak memberi konfirmasi palsu.
@@ -97,8 +98,27 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
   Widget build(BuildContext context) {
     final viewModel = context.watch<ProductDetailViewModel>();
     final product = viewModel.product;
-    final effectiveQuantity = product != null && product.stock > 0
-        ? _quantity.clamp(1, product.stock)
+    final isCustomer = context.select<AuthRepository, bool>(
+      (auth) => auth.currentUser != null && !auth.isAdmin,
+    );
+    final inCartQuantity = context.select<CartRepository, int>(
+      (cart) => product == null ? 0 : cart.quantityForProduct(product.id),
+    );
+    final remainingStock = product == null
+        ? 0
+        : (product.stock - (isCustomer ? inCartQuantity : 0)).clamp(
+            0,
+            product.stock,
+          );
+    final canAddToCart =
+        product != null && product.isAvailable && remainingStock > 0;
+    final isCartStockMaxed =
+        product != null &&
+        product.isAvailable &&
+        isCustomer &&
+        remainingStock <= 0;
+    final effectiveQuantity = canAddToCart
+        ? _quantity.clamp(1, remainingStock)
         : 1;
     final theme = Theme.of(context);
     final maxHeight = MediaQuery.sizeOf(context).height * 0.9;
@@ -244,6 +264,23 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                         ),
                       ],
                     ),
+                    if (product.isAvailable && isCustomer && inCartQuantity > 0)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Text(
+                          remainingStock > 0
+                              ? 'Sudah ada $inCartQuantity di keranjang · '
+                                    'Sisa bisa ditambah: $remainingStock unit'
+                              : 'Jumlah di keranjang sudah mencapai batas stok '
+                                    '(${product.stock} unit).',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: remainingStock > 0
+                                ? AppColors.textSecondary
+                                : const Color(0xFFB45309),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
                     const SizedBox(height: 22),
                     Text(
                       'Deskripsi Lengkap',
@@ -284,7 +321,7 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
               child: Row(
                 spacing: 12,
                 children: [
-                  if (product.isAvailable)
+                  if (canAddToCart)
                     Container(
                       height: 54,
                       decoration: BoxDecoration(
@@ -318,7 +355,7 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                           IconButton(
                             key: const Key('detail_qty_inc'),
                             tooltip: 'Tambah jumlah',
-                            onPressed: effectiveQuantity >= product.stock
+                            onPressed: effectiveQuantity >= remainingStock
                                 ? null
                                 : () => setState(
                                     () => _quantity = effectiveQuantity + 1,
@@ -332,7 +369,7 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                     child: SizedBox(
                       height: 54,
                       child: FilledButton.icon(
-                        onPressed: product.isAvailable
+                        onPressed: canAddToCart
                             ? () => _addToCart(
                                 context,
                                 product,
@@ -343,7 +380,11 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                           Icons.shopping_cart_outlined,
                           size: 20,
                         ),
-                        label: const Text('Tambah ke Keranjang'),
+                        label: Text(
+                          isCartStockMaxed
+                              ? 'Stok di Keranjang Maksimal'
+                              : 'Tambah ke Keranjang',
+                        ),
                       ),
                     ),
                   ),

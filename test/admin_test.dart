@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -7,12 +9,14 @@ import 'package:image/image.dart' as img;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:project_mola/app.dart';
 import 'package:project_mola/core/network/api_client.dart';
+import 'package:project_mola/models/activity_history.dart';
 import 'package:project_mola/models/category.dart';
 import 'package:project_mola/models/product.dart';
 import 'package:project_mola/repositories/admin_repository.dart';
 import 'package:project_mola/repositories/catalog_repository.dart';
 import 'package:project_mola/services/admin_service.dart';
 import 'package:project_mola/services/catalog_service.dart';
+import 'package:project_mola/viewmodels/admin_activity_view_model.dart';
 import 'package:project_mola/views/admin/admin_product_form_view.dart';
 import 'package:project_mola/views/admin/admin_products_view.dart';
 import 'package:provider/provider.dart';
@@ -418,6 +422,19 @@ void main() {
     expect(find.text('Notifikasi Baru'), findsOneWidget);
     expect(find.text('Sisa 3'), findsOneWidget);
     expect(find.text('Produk Diperbarui'), findsOneWidget);
+    expect(find.textContaining('Admin Mola'), findsOneWidget);
+    // Tombol Aksi Cepat duplikat sudah dihapus.
+    expect(find.widgetWithText(OutlinedButton, 'Produk'), findsNothing);
+    expect(find.widgetWithText(OutlinedButton, 'Kategori'), findsNothing);
+    expect(find.widgetWithText(OutlinedButton, 'Aktivitas'), findsNothing);
+    // Badge notifikasi belum dibaca di NavigationBar tampil (1).
+    expect(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('1'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('admin dapat menambah, mengubah, dan menghapus produk', (
@@ -853,4 +870,642 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Riwayat Halaman 2'), findsOneWidget);
   });
+
+  testWidgets('dashboard admin mengecualikan produk nonaktif dari stok menipis dan menampilkan jumlah habis', (
+    tester,
+  ) async {
+    final server = _AdminFakeServer()
+      ..products.addAll([
+        {
+          'id': 3,
+          'category': {'id': 1, 'name': 'Elektronik', 'slug': 'elektronik'},
+          'name': 'Produk Arsip Habis',
+          'slug': 'produk-arsip-habis',
+          'sku': 'SKU-0003',
+          'price': '100000.00',
+          'stock': 0,
+          'weight': '200.00',
+          'is_active': false,
+        },
+        {
+          'id': 4,
+          'category': {'id': 1, 'name': 'Elektronik', 'slug': 'elektronik'},
+          'name': 'Keyboard Habis',
+          'slug': 'keyboard-habis',
+          'sku': 'SKU-0004',
+          'price': '350000.00',
+          'stock': 0,
+          'weight': '500.00',
+          'is_active': true,
+        },
+      ]);
+    await _pumpAdminApp(tester, server);
+
+    expect(find.text('Keyboard Habis'), findsOneWidget);
+    expect(find.text('1 habis'), findsOneWidget);
+    expect(find.text('Produk Arsip Habis'), findsNothing);
+  });
+
+  testWidgets('mengetuk item stok menipis di dashboard membuka edit produk', (
+    tester,
+  ) async {
+    final server = _AdminFakeServer();
+    await _pumpAdminApp(tester, server);
+
+    final lowStockRow = find.byKey(const Key('dashboard_low_stock_1'));
+    await tester.scrollUntilVisible(
+      lowStockRow,
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(lowStockRow);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit Produk'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('admin_product_stock')), '20');
+    final saveButton = find.widgetWithText(FilledButton, 'Simpan Perubahan');
+    await tester.ensureVisible(saveButton);
+    await tester.tap(saveButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Produk berhasil diperbarui.'), findsOneWidget);
+    expect(find.text('Semua stok produk masih aman.'), findsOneWidget);
+  });
+
+  testWidgets('error parsial notifikasi dan riwayat di dashboard tidak menghapus data utama', (
+    tester,
+  ) async {
+    final baseServer = _AdminFakeServer();
+    final server = FakeServer((request) {
+      if (request.path == '/notifications') {
+        return (500, {'message': 'Server notifikasi bermasalah.'});
+      }
+      if (request.path == '/histories') {
+        return (500, {'message': 'Riwayat sedang gangguan.'});
+      }
+      return baseServer.fake.handle(request);
+    });
+
+    await tester.pumpWidget(
+      MyApp(
+        tokenStorage: FakeTokenStorage('99|admin'),
+        dio: Dio()..httpClientAdapter = server,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Total Produk'), findsOneWidget);
+    expect(find.text('Total Kategori'), findsOneWidget);
+    expect(find.text('Gagal memuat'), findsOneWidget);
+    expect(find.text('Server sedang bermasalah. Coba lagi nanti.'), findsOneWidget);
+    expect(find.text('Belum ada riwayat aktivitas.'), findsNothing);
+  });
+
+  testWidgets('tambah kategori hanya menyegarkan kategori di dashboard tanpa fetch ulang produk', (
+    tester,
+  ) async {
+    final server = _AdminFakeServer();
+    await _pumpAdminApp(tester, server);
+
+    final initialProductFetches = server.fake.requests
+        .where((r) => r.method == 'GET' && r.path == '/products')
+        .length;
+
+    await _tapNavTab(tester, 'Kategori');
+    await tester.tap(find.text('Tambah Kategori'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('admin_category_name')),
+      'Hobi',
+    );
+    final addButton = find.widgetWithText(FilledButton, 'Tambah Kategori');
+    await tester.ensureVisible(addButton);
+    await tester.tap(addButton);
+    await tester.pumpAndSettle();
+
+    final afterCategoryAddProductFetches = server.fake.requests
+        .where((r) => r.method == 'GET' && r.path == '/products')
+        .length;
+    expect(afterCategoryAddProductFetches, initialProductFetches);
+  });
+
+  test(
+    'AdminActivityViewModel mengabaikan respons lama notifikasi dan riwayat serta deduplikasi id non-kosong',
+    () async {
+      final firstNotifCompleter = Completer<void>();
+      final firstHistoryCompleter = Completer<void>();
+      final adapter = _ActivityRaceAdapter(
+        firstNotifCompleter: firstNotifCompleter,
+        firstHistoryCompleter: firstHistoryCompleter,
+      );
+      final storage = FakeTokenStorage('99|admin');
+      final api = ApiClient(
+        tokenStorage: storage,
+        dio: Dio()..httpClientAdapter = adapter,
+      );
+      final adminRepo = AdminRepository(
+        service: AdminService(api),
+        catalogRepository: CatalogRepository(CatalogService(api)),
+      );
+      final viewModel = AdminActivityViewModel(adminRepo);
+      addTearDown(viewModel.dispose);
+
+      // 1. Race condition filter notifikasi: filter lama selesai belakangan -> diabaikan.
+      final oldFilterFuture = viewModel.setNotificationFilter(false);
+      final newFilterFuture = viewModel.setNotificationFilter(true);
+      await newFilterFuture;
+      expect(viewModel.notifications.map((n) => n.id), ['20', '']);
+
+      firstNotifCompleter.complete();
+      await oldFilterFuture;
+      expect(viewModel.notifications.map((n) => n.id), ['20', '']);
+
+      // 2. Race condition loadHistories: request lama selesai belakangan -> diabaikan.
+      final oldHistoryFuture = viewModel.loadHistories();
+      final newHistoryFuture = viewModel.loadHistories();
+      await newHistoryFuture;
+      expect(viewModel.histories.map((h) => h.id), ['h2', '']);
+
+      firstHistoryCompleter.complete();
+      await oldHistoryFuture;
+      expect(viewModel.histories.map((h) => h.id), ['h2', '']);
+
+      // 3. Deduplikasi loadMore: id non-kosong duplikat dilewati, id kosong dipertahankan.
+      await viewModel.loadMoreNotifications();
+      expect(viewModel.notifications.map((n) => n.id), ['20', '', '21', '']);
+
+      await viewModel.loadMoreHistories();
+      expect(viewModel.histories.map((h) => h.id), ['h2', '', 'h3', '']);
+    },
+  );
+
+  testWidgets(
+    'aktivitas admin menampilkan chip kontras, tipe notifikasi, jam, RefreshIndicator saat kosong, dan auto-sync CRUD',
+    (tester) async {
+      final server = _AdminFakeServer();
+      await _pumpAdminApp(tester, server);
+
+      // Buka tab Aktivitas dan cek UI Notifikasi.
+      await _tapNavTab(tester, 'Aktivitas');
+      final selectedChip = tester.widget<ChoiceChip>(
+        find.widgetWithText(ChoiceChip, 'Semua'),
+      );
+      expect(selectedChip.labelStyle?.color, Colors.white);
+      expect(find.text('Stok'), findsOneWidget);
+      expect(find.text('Pesanan'), findsOneWidget);
+      expect(find.textContaining(':'), findsWidgets);
+
+      // EmptyState saat filter kosong tetap bisa pull-to-refresh.
+      server.notifications.removeWhere((n) => n['is_read'] == false);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Belum dibaca'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tidak ada notifikasi'), findsOneWidget);
+      expect(find.byType(RefreshIndicator), findsOneWidget);
+
+      // Kembali ke tab Riwayat.
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Semua'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Riwayat'));
+      await tester.pumpAndSettle();
+      expect(find.text('Admin memperbarui harga Laptop Asus.'), findsOneWidget);
+
+      // Tambah kategori di tab Kategori dan tambahkan log baru di server tiruan.
+      server.histories.insert(0, {
+        'id': 9,
+        'title': 'Kategori Dibuat',
+        'description': 'Admin menambahkan kategori Musik.',
+        'user_name': 'Admin Mola',
+        'category': 'Kategori',
+        'created_at': '2026-12-10T08:15:00Z',
+      });
+      await _tapNavTab(tester, 'Kategori');
+      await tester.tap(find.text('Tambah Kategori'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('admin_category_name')),
+        'Musik',
+      );
+      final addButton = find.widgetWithText(FilledButton, 'Tambah Kategori');
+      await tester.ensureVisible(addButton);
+      await tester.tap(addButton);
+      await tester.pumpAndSettle();
+
+      // Kembali ke tab Aktivitas -> Riwayat sudah otomatis tersinkron tanpa refresh manual.
+      await _tapNavTab(tester, 'Aktivitas');
+      await tester.tap(find.text('Riwayat'));
+      await tester.pumpAndSettle();
+      expect(find.text('Admin menambahkan kategori Musik.'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'aktivitas admin menampilkan error saat ganti filter gagal dan banner saat refresh gagal',
+    (tester) async {
+      var failNotifications = false;
+      final baseServer = _AdminFakeServer();
+      final server = FakeServer((request) {
+        if (failNotifications && request.path == '/notifications') {
+          return (500, {'message': 'Gagal memuat notifikasi.'});
+        }
+        return baseServer.fake.handle(request);
+      });
+
+      await tester.pumpWidget(
+        MyApp(
+          tokenStorage: FakeTokenStorage('99|admin'),
+          dio: Dio()..httpClientAdapter = server,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await _tapNavTab(tester, 'Aktivitas');
+      expect(find.text('Stok Menipis'), findsWidgets);
+
+      // Pull-to-refresh gagal pada daftar yang sudah terisi: tampilkan MessageBanner + Coba lagi, item lama tetap ada.
+      failNotifications = true;
+      await tester.fling(
+        find.text('Stok Menipis').last,
+        const Offset(0, 300),
+        1000,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Server sedang bermasalah. Coba lagi nanti.'), findsOneWidget);
+      expect(find.text('Coba lagi'), findsOneWidget);
+      expect(find.text('Pesanan Baru'), findsOneWidget);
+
+      // Ganti filter saat gagal: daftar lama tidak boleh tampil sebagai hasil filter baru.
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Belum dibaca'));
+      await tester.pumpAndSettle();
+      expect(find.text('Gagal memuat notifikasi'), findsOneWidget);
+      expect(find.text('Pesanan Baru'), findsNothing);
+    },
+  );
+
+  test(
+    'ActivityHistory.fromJson mem-parsing field activity dari BE Mola Store menjadi judul terbaca',
+    () {
+      final cart = ActivityHistory.fromJson({
+        'id': 19,
+        'activity': 'cart_item_added',
+        'description': 'Menambahkan produk ke keranjang.',
+        'metadata': {'source': 'seeder', 'sequence': 1},
+        'receipt': null,
+        'created_at': '2026-11-22T22:11:39.000000Z',
+      });
+      expect(cart.activity, 'cart_item_added');
+      expect(cart.title, 'Produk Ditambahkan ke Keranjang');
+      expect(cart.description, 'Menambahkan produk ke keranjang.');
+
+      final profile = ActivityHistory.fromJson({
+        'id': 20,
+        'activity': 'profile_updated',
+        'description': 'Memperbarui informasi profil.',
+      });
+      expect(profile.title, 'Profil Diperbarui');
+
+      final checkout = ActivityHistory.fromJson({
+        'id': 21,
+        'activity': 'checkout_completed',
+        'description': 'Menyelesaikan proses checkout.',
+      });
+      expect(checkout.title, 'Checkout Selesai');
+
+      final custom = ActivityHistory.fromJson({
+        'id': 22,
+        'activity': 'voucher_redeemed',
+        'description': 'Menukarkan voucher.',
+      });
+      expect(custom.title, 'Voucher Redeemed');
+    },
+  );
+
+  testWidgets(
+    'pelanggan melihat tab Aktivitas dengan notifikasi Promo/Umum, badge unread_count, dan riwayat dari field activity',
+    (tester) async {
+      final customerUser = {
+        'id': 10,
+        'name': 'Fitri Handayani',
+        'email': 'fitri@example.test',
+        'phone': '081200000007',
+        'role': 'customer',
+      };
+      final server = FakeServer((request) {
+        if (request.method == 'POST' && request.path == '/login') {
+          return (
+            200,
+            {
+              'success': true,
+              'data': {
+                'user': customerUser,
+                'token': '10|customer',
+                'token_type': 'Bearer',
+              },
+            },
+          );
+        }
+        if (request.path == '/profile') {
+          return (
+            200,
+            {
+              'success': true,
+              'data': {'user': customerUser},
+            },
+          );
+        }
+        if (request.path == '/categories') {
+          return (
+            200,
+            {
+              'success': true,
+              'data': <Object>[],
+              'pagination': {
+                'current_page': 1,
+                'per_page': 10,
+                'total': 0,
+                'last_page': 1,
+              },
+            },
+          );
+        }
+        if (request.path == '/products') {
+          return (
+            200,
+            {
+              'success': true,
+              'data': <Object>[],
+              'pagination': {
+                'current_page': 1,
+                'per_page': 10,
+                'total': 0,
+                'last_page': 1,
+              },
+            },
+          );
+        }
+        if (request.path == '/cart') {
+          return (
+            200,
+            {
+              'success': true,
+              'data': {
+                'id': 1,
+                'status': 'active',
+                'total_items': 0,
+                'total_price': 0,
+                'items': <Object>[],
+              },
+            },
+          );
+        }
+        if (request.path == '/notifications') {
+          return (
+            200,
+            {
+              'success': true,
+              'message': 'Daftar notifikasi berhasil diambil.',
+              'unread_count': 1,
+              'data': [
+                {
+                  'id': 19,
+                  'title': 'Selamat datang!',
+                  'message': 'Terima kasih telah bergabung di Toko Demo.',
+                  'type': 'general',
+                  'is_read': true,
+                  'created_at': '2026-11-23T16:11:39.000000Z',
+                },
+                {
+                  'id': 20,
+                  'title': 'Promo spesial untuk Anda',
+                  'message': 'Dapatkan penawaran menarik untuk produk pilihan.',
+                  'type': 'promotion',
+                  'is_read': false,
+                  'created_at': '2026-11-22T16:11:39.000000Z',
+                },
+              ],
+              'pagination': {
+                'current_page': 1,
+                'per_page': 10,
+                'total': 2,
+                'last_page': 1,
+              },
+            },
+          );
+        }
+        if (request.path == '/histories') {
+          return (
+            200,
+            {
+              'success': true,
+              'message': 'Riwayat aktivitas berhasil diambil.',
+              'data': [
+                {
+                  'id': 19,
+                  'activity': 'cart_item_added',
+                  'description': 'Menambahkan produk ke keranjang.',
+                  'metadata': {'source': 'seeder', 'sequence': 1},
+                  'receipt': null,
+                  'created_at': '2026-11-22T22:11:39.000000Z',
+                },
+                {
+                  'id': 20,
+                  'activity': 'checkout_completed',
+                  'description': 'Menyelesaikan proses checkout.',
+                  'metadata': {'source': 'seeder', 'sequence': 3},
+                  'receipt': null,
+                  'created_at': '2026-11-22T20:11:39.000000Z',
+                },
+              ],
+              'pagination': {
+                'current_page': 1,
+                'per_page': 10,
+                'total': 2,
+                'last_page': 1,
+              },
+            },
+          );
+        }
+        return (404, {'success': false, 'message': 'Not found'});
+      });
+
+      // 1. Tamu melihat ajakan login di tab Aktivitas tanpa memanggil API.
+      await tester.pumpWidget(
+        MyApp(
+          tokenStorage: FakeTokenStorage(),
+          dio: Dio()..httpClientAdapter = server,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _tapNavTab(tester, 'Aktivitas');
+      expect(find.text('Masuk untuk lihat aktivitas'), findsOneWidget);
+      expect(
+        server.requests.where((r) => r.path == '/notifications'),
+        isEmpty,
+      );
+
+      // 2. Customer login dari tab Aktivitas -> melihat notifikasi, badge unread_count, dan riwayat.
+      await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('login_email')),
+        'fitri@example.test',
+      );
+      await tester.enterText(
+        find.byKey(const Key('login_password')),
+        'password123',
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
+      await tester.pumpAndSettle();
+
+      // Badge unread_count=1 dari top-level response muncul di NavigationBar.
+      expect(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('1'),
+        ),
+        findsOneWidget,
+      );
+
+      expect(find.text('Selamat datang!'), findsOneWidget);
+      expect(find.text('Promo spesial untuk Anda'), findsOneWidget);
+      expect(find.text('Umum'), findsOneWidget);
+      expect(find.text('Promo'), findsOneWidget);
+
+      await tester.tap(find.text('Riwayat'));
+      await tester.pumpAndSettle();
+      expect(find.text('Produk Ditambahkan ke Keranjang'), findsOneWidget);
+      expect(find.text('Checkout Selesai'), findsOneWidget);
+    },
+  );
+}
+
+class _ActivityRaceAdapter implements HttpClientAdapter {
+  _ActivityRaceAdapter({
+    required this.firstNotifCompleter,
+    required this.firstHistoryCompleter,
+  });
+
+  final Completer<void> firstNotifCompleter;
+  final Completer<void> firstHistoryCompleter;
+  var _notifCall = 0;
+  var _historyCall = 0;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    await requestStream?.drain<void>();
+    if (options.path == '/notifications') {
+      final page = options.queryParameters['page'] ?? 1;
+      if (page == 2) {
+        return _json({
+          'success': true,
+          'data': [
+            {'id': 20, 'title': 'Dup', 'message': 'dup', 'is_read': true},
+            {'id': 21, 'title': 'Baru', 'message': 'baru', 'is_read': true},
+            {'id': '', 'title': 'Kosong 2', 'message': 'k2', 'is_read': true},
+          ],
+          'pagination': {
+            'current_page': 2,
+            'per_page': 2,
+            'total': 5,
+            'last_page': 2,
+          },
+        });
+      }
+      final call = ++_notifCall;
+      if (call == 1) {
+        await firstNotifCompleter.future;
+        return _json({
+          'success': true,
+          'data': [
+            {'id': 10, 'title': 'Lama', 'message': 'lama', 'is_read': false},
+          ],
+          'pagination': {
+            'current_page': 1,
+            'per_page': 2,
+            'total': 1,
+            'last_page': 1,
+          },
+        });
+      }
+      return _json({
+        'success': true,
+        'data': [
+          {'id': 20, 'title': 'Baru P1', 'message': 'p1', 'is_read': true},
+          {'id': '', 'title': 'Kosong 1', 'message': 'k1', 'is_read': true},
+        ],
+        'pagination': {
+          'current_page': 1,
+          'per_page': 2,
+          'total': 5,
+          'last_page': 2,
+        },
+      });
+    }
+
+    if (options.path == '/histories') {
+      final page = options.queryParameters['page'] ?? 1;
+      if (page == 2) {
+        return _json({
+          'success': true,
+          'data': [
+            {'id': 'h2', 'title': 'Dup H', 'description': 'dup'},
+            {'id': 'h3', 'title': 'Baru H', 'description': 'baru'},
+            {'id': '', 'title': 'Kosong H2', 'description': 'kh2'},
+          ],
+          'pagination': {
+            'current_page': 2,
+            'per_page': 2,
+            'total': 5,
+            'last_page': 2,
+          },
+        });
+      }
+      final call = ++_historyCall;
+      if (call == 1) {
+        await firstHistoryCompleter.future;
+        return _json({
+          'success': true,
+          'data': [
+            {'id': 'h1', 'title': 'Lama H', 'description': 'lama'},
+          ],
+          'pagination': {
+            'current_page': 1,
+            'per_page': 2,
+            'total': 1,
+            'last_page': 1,
+          },
+        });
+      }
+      return _json({
+        'success': true,
+        'data': [
+          {'id': 'h2', 'title': 'Baru H1', 'description': 'h1'},
+          {'id': '', 'title': 'Kosong H1', 'description': 'kh1'},
+        ],
+        'pagination': {
+          'current_page': 1,
+          'per_page': 2,
+          'total': 5,
+          'last_page': 2,
+        },
+      });
+    }
+
+    return _json({'success': true, 'data': <Object>[]});
+  }
+
+  ResponseBody _json(Map<String, dynamic> body) => ResponseBody.fromString(
+    jsonEncode(body),
+    200,
+    headers: {
+      Headers.contentTypeHeader: [Headers.jsonContentType],
+    },
+  );
+
+  @override
+  void close({bool force = false}) {}
 }

@@ -201,6 +201,9 @@ class _CartServer {
   }
 }
 
+String? _cartQtyText(WidgetTester tester, int itemId) =>
+    tester.widget<TextField>(find.byKey(Key('cart_qty_$itemId'))).controller?.text;
+
 void main() {
   setUp(() {
     PackageInfo.setMockInitialValues(
@@ -287,23 +290,18 @@ void main() {
       await tester.tap(find.text('Keranjang'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('cart_item_11')), findsOneWidget);
-      expect(
-        tester.widget<Text>(find.byKey(const Key('cart_qty_11'))).data,
-        '2',
-      );
+      expect(_cartQtyText(tester, 11), '2');
       expect(
         tester.widget<Text>(find.byKey(const Key('cart_total_price'))).data,
         'Rp 10.998.000',
       );
 
-      // Tambah jumlah menjadi 3: kuantitas, subtotal, total harga, dan badge
-      // NavigationBar langsung berubah seketika di UI sebelum debounce.
+      // Tambah jumlah menjadi 3: kuantitas, subtotal, dan total harga langsung
+      // berubah seketika di UI sebelum debounce, sedangkan badge NavigationBar
+      // dan ringkasan tetap menghitung jumlah jenis produk (1 produk).
       await tester.tap(find.byKey(const Key('cart_inc_11')));
       await tester.pump();
-      expect(
-        tester.widget<Text>(find.byKey(const Key('cart_qty_11'))).data,
-        '3',
-      );
+      expect(_cartQtyText(tester, 11), '3');
       expect(
         tester.widget<Text>(find.byKey(const Key('cart_subtotal_11'))).data,
         'Rp 16.497.000',
@@ -312,12 +310,20 @@ void main() {
         tester.widget<Text>(find.byKey(const Key('cart_total_price'))).data,
         'Rp 16.497.000',
       );
+      expect(find.text('Total (1 produk)'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('1'),
+        ),
+        findsOneWidget,
+      );
       expect(
         find.descendant(
           of: find.byType(NavigationBar),
           matching: find.text('3'),
         ),
-        findsOneWidget,
+        findsNothing,
       );
       await tester.pump(const Duration(milliseconds: 350));
       await tester.pumpAndSettle();
@@ -335,10 +341,7 @@ void main() {
       // Kurangi jumlah kembali ke 2: total harga juga langsung berubah di UI.
       await tester.tap(find.byKey(const Key('cart_dec_11')));
       await tester.pump();
-      expect(
-        tester.widget<Text>(find.byKey(const Key('cart_qty_11'))).data,
-        '2',
-      );
+      expect(_cartQtyText(tester, 11), '2');
       expect(
         tester.widget<Text>(find.byKey(const Key('cart_total_price'))).data,
         'Rp 10.998.000',
@@ -534,10 +537,7 @@ void main() {
       await tester.tap(find.text('Keranjang'));
       await tester.pumpAndSettle();
 
-      expect(
-        tester.widget<Text>(find.byKey(const Key('cart_qty_11'))).data,
-        '120',
-      );
+      expect(_cartQtyText(tester, 11), '120');
       expect(find.byKey(const Key('cart_subtotal_11')), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
@@ -795,6 +795,396 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Melebihi stok tersedia.'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'badge dan ringkasan keranjang menghitung jenis produk bukan total kuantitas',
+    (tester) async {
+      final server = _CartServer(
+        initialItems: [
+          {
+            'id': 11,
+            'product': {
+              'id': 1,
+              'name': 'Samsung Galaxy A55',
+              'sku': 'HP-SAM-A55-001',
+              'image_url': null,
+              'is_active': true,
+            },
+            'quantity': 5,
+            'price': '5499000.00',
+            'subtotal': 27495000,
+          },
+          {
+            'id': 12,
+            'product': {
+              'id': 2,
+              'name': 'Charger 65W',
+              'sku': 'CHG-002',
+              'image_url': null,
+              'is_active': true,
+            },
+            'quantity': 3,
+            'price': '200000.00',
+            'subtotal': 600000,
+          },
+        ],
+      );
+      await tester.pumpWidget(
+        MyApp(
+          tokenStorage: FakeTokenStorage('14|abc'),
+          dio: Dio()..httpClientAdapter = server.fake,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 2 jenis produk dengan total kuantitas 8 -> badge harus menampilkan 2, bukan 8.
+      expect(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('2'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('8'),
+        ),
+        findsNothing,
+      );
+
+      await tester.tap(find.text('Keranjang'));
+      await tester.pumpAndSettle();
+      expect(find.text('Total (2 produk)'), findsOneWidget);
+
+      // Tambah kuantitas produk pertama -> badge & ringkasan tetap 2 produk.
+      await tester.tap(find.byKey(const Key('cart_inc_11')));
+      await tester.pump();
+      expect(find.text('Total (2 produk)'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('2'),
+        ),
+        findsOneWidget,
+      );
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pumpAndSettle();
+
+      // Hapus produk kedua -> badge & ringkasan berubah menjadi 1 produk.
+      await tester.tap(find.byKey(const Key('cart_remove_12')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Hapus'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Total (1 produk)'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('1'),
+        ),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'tombol tambah di keranjang otomatis nonaktif saat kuantitas mencapai batas stok',
+    (tester) async {
+      final limitedProduct = {..._product, 'stock': 7};
+      final baseServer = _CartServer(
+        initialItems: [
+          {
+            'id': 11,
+            'product': {
+              'id': 1,
+              'name': 'Samsung Galaxy A55',
+              'sku': 'HP-SAM-A55-001',
+              'image_url': null,
+              'is_active': true,
+            },
+            'quantity': 6,
+            'price': '5499000.00',
+            'subtotal': 32994000,
+          },
+        ],
+      );
+      final server = FakeServer((request) {
+        if (request.path == '/products/1') {
+          return (200, {'success': true, 'data': limitedProduct});
+        }
+        return baseServer.fake.handle(request);
+      });
+
+      await tester.pumpWidget(
+        MyApp(
+          tokenStorage: FakeTokenStorage('14|abc'),
+          dio: Dio()..httpClientAdapter = server,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Keranjang'));
+      await tester.pumpAndSettle();
+
+      // Saat qty 6 dari stok 7, tombol '+' masih aktif.
+      expect(
+        tester.widget<IconButton>(find.byKey(const Key('cart_inc_11'))).onPressed,
+        isNotNull,
+      );
+
+      // Tekan '+' -> qty menjadi 7, tombol '+' langsung nonaktif dan pill tampil.
+      await tester.tap(find.byKey(const Key('cart_inc_11')));
+      await tester.pump();
+      expect(_cartQtyText(tester, 11), '7');
+      expect(find.text('Stok maksimal (7)'), findsOneWidget);
+      expect(
+        tester.widget<IconButton>(find.byKey(const Key('cart_inc_11'))).onPressed,
+        isNull,
+      );
+
+      // Ketuk ulang tombol '+' tidak boleh menaikkan qty ke 8.
+      await tester.tap(find.byKey(const Key('cart_inc_11')), warnIfMissed: false);
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pumpAndSettle();
+      expect(_cartQtyText(tester, 11), '7');
+    },
+  );
+
+  testWidgets(
+    'detail produk membatasi kuantitas sesuai sisa stok yang belum ada di keranjang',
+    (tester) async {
+      final limitedProduct = {..._product, 'stock': 7};
+      final baseServer = _CartServer(
+        initialItems: [
+          {
+            'id': 11,
+            'product': {
+              'id': 1,
+              'name': 'Samsung Galaxy A55',
+              'sku': 'HP-SAM-A55-001',
+              'image_url': null,
+              'is_active': true,
+            },
+            'quantity': 5,
+            'price': '5499000.00',
+            'subtotal': 27495000,
+          },
+        ],
+      );
+      final server = FakeServer((request) {
+        if (request.path == '/products') {
+          return (
+            200,
+            {
+              'success': true,
+              'data': [limitedProduct],
+              'pagination': {
+                'current_page': 1,
+                'per_page': 10,
+                'total': 1,
+                'last_page': 1,
+              },
+            },
+          );
+        }
+        if (request.path == '/products/1') {
+          return (200, {'success': true, 'data': limitedProduct});
+        }
+        return baseServer.fake.handle(request);
+      });
+
+      await tester.pumpWidget(
+        MyApp(
+          tokenStorage: FakeTokenStorage('14|abc'),
+          dio: Dio()..httpClientAdapter = server,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Stok 7, sudah ada 5 di keranjang -> sisa bisa ditambah maksimal 2.
+      await tester.tap(find.text('Samsung Galaxy A55'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Sudah ada 5 di keranjang · Sisa bisa ditambah: 2 unit'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('detail_qty_inc')));
+      await tester.pump();
+      expect(
+        tester.widget<Text>(find.byKey(const Key('detail_qty_value'))).data,
+        '2',
+      );
+      expect(
+        tester.widget<IconButton>(find.byKey(const Key('detail_qty_inc'))).onPressed,
+        isNull,
+      );
+
+      // Tambahkan sisa 2 -> total di keranjang menjadi 7 (pas dengan stok).
+      await tester.tap(find.widgetWithText(FilledButton, 'Tambah ke Keranjang'));
+      await tester.pumpAndSettle();
+
+      // Buka lagi detail produk -> tombol tambah ke keranjang nonaktif.
+      await tester.tap(find.text('Samsung Galaxy A55'));
+      await tester.pumpAndSettle();
+      expect(find.text('Stok di Keranjang Maksimal'), findsOneWidget);
+      final maxButton = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Stok di Keranjang Maksimal'),
+      );
+      expect(maxButton.onPressed, isNull);
+    },
+  );
+
+  testWidgets(
+    'item keranjang dengan product null tetap bisa ditampilkan dan dihapus',
+    (tester) async {
+      final server = _CartServer(
+        initialItems: [
+          {
+            'id': 14,
+            'product': null,
+            'quantity': 2,
+            'price': '275000.00',
+            'subtotal': 550000,
+          },
+        ],
+      );
+      await tester.pumpWidget(
+        MyApp(
+          tokenStorage: FakeTokenStorage('14|abc'),
+          dio: Dio()..httpClientAdapter = server.fake,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Keranjang'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('cart_item_14')), findsOneWidget);
+      expect(find.text('Produk tidak tersedia'), findsWidgets);
+      expect(
+        tester.widget<IconButton>(find.byKey(const Key('cart_inc_14'))).onPressed,
+        isNull,
+      );
+      expect(
+        tester.widget<IconButton>(find.byKey(const Key('cart_dec_14'))).onPressed,
+        isNull,
+      );
+
+      await tester.tap(find.byKey(const Key('cart_remove_14')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Hapus'));
+      await tester.pumpAndSettle();
+      expect(find.text('Keranjang masih kosong'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'kuantitas di keranjang dapat diketik langsung, otomatis dibatasi stok, dan memulihkan input kosong/0',
+    (tester) async {
+      final limitedProduct = {..._product, 'stock': 7};
+      final baseServer = _CartServer(
+        initialItems: [
+          {
+            'id': 11,
+            'product': {
+              'id': 1,
+              'name': 'Samsung Galaxy A55',
+              'sku': 'HP-SAM-A55-001',
+              'image_url': null,
+              'is_active': true,
+            },
+            'quantity': 2,
+            'price': '5499000.00',
+            'subtotal': 10998000,
+          },
+        ],
+      );
+      final server = FakeServer((request) {
+        if (request.path == '/products/1') {
+          return (200, {'success': true, 'data': limitedProduct});
+        }
+        return baseServer.fake.handle(request);
+      });
+
+      await tester.pumpWidget(
+        MyApp(
+          tokenStorage: FakeTokenStorage('14|abc'),
+          dio: Dio()..httpClientAdapter = server,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Keranjang'));
+      await tester.pumpAndSettle();
+
+      final qtyField = find.byKey(const Key('cart_qty_11'));
+
+      // 1. Ketik angka valid (5) -> subtotal langsung berubah dan dikirim ke BE.
+      await tester.enterText(qtyField, '5');
+      await tester.pump();
+      expect(_cartQtyText(tester, 11), '5');
+      expect(
+        tester.widget<Text>(find.byKey(const Key('cart_subtotal_11'))).data,
+        'Rp 27.495.000',
+      );
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pumpAndSettle();
+      expect(
+        server.requests
+            .lastWhere((r) => r.method == 'PUT' && r.path == '/cart/items/11')
+            .data,
+        {'quantity': 5},
+      );
+
+      // 2. Ketik angka melebihi stok (12 dari stok 7) -> otomatis dibatasi ke 7 dan '+' nonaktif.
+      await tester.enterText(qtyField, '12');
+      await tester.pump();
+      expect(_cartQtyText(tester, 11), '7');
+      expect(find.text('Stok maksimal (7)'), findsOneWidget);
+      expect(
+        tester.widget<IconButton>(find.byKey(const Key('cart_inc_11'))).onPressed,
+        isNull,
+      );
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pumpAndSettle();
+      expect(
+        server.requests
+            .lastWhere((r) => r.method == 'PUT' && r.path == '/cart/items/11')
+            .data,
+        {'quantity': 7},
+      );
+
+      // 3. Ketik angka lebih kecil (3) -> mengurangi jumlah dan '+' aktif kembali.
+      await tester.enterText(qtyField, '3');
+      await tester.pump();
+      expect(_cartQtyText(tester, 11), '3');
+      expect(
+        tester.widget<IconButton>(find.byKey(const Key('cart_inc_11'))).onPressed,
+        isNotNull,
+      );
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pumpAndSettle();
+      expect(
+        server.requests
+            .lastWhere((r) => r.method == 'PUT' && r.path == '/cart/items/11')
+            .data,
+        {'quantity': 3},
+      );
+
+      // 4. Input 0 atau kosong lalu submit -> kembali ke jumlah valid terakhir (3).
+      await tester.enterText(qtyField, '0');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+      expect(_cartQtyText(tester, 11), '3');
+
+      await tester.enterText(qtyField, '');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+      expect(_cartQtyText(tester, 11), '3');
     },
   );
 }

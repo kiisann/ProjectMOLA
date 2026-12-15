@@ -8,27 +8,36 @@ import '../models/admin_notification.dart';
 import '../models/category.dart';
 import '../models/product.dart';
 import '../services/admin_service.dart';
+import 'auth_repository.dart';
 import 'catalog_repository.dart';
 
-/// Mengelola data untuk fitur admin (CRUD kategori/produk, notifikasi,
-/// dan riwayat aktivitas). Memberi tahu pendengar saat data kategori atau produk
-/// berubah agar tab lain ikut menyegarkan tampilan.
+/// Mengelola data untuk fitur admin (CRUD kategori/produk) serta notifikasi
+/// dan riwayat aktivitas per-pengguna. Memberi tahu pendengar saat data
+/// kategori/produk berubah agar tab lain ikut menyegarkan tampilan.
 class AdminRepository extends ChangeNotifier {
   AdminRepository({
     required this._service,
     required this._catalogRepository,
-  });
+    AuthRepository? authRepository,
+  }) : _authRepository = authRepository,
+       _lastUserId = authRepository?.currentUser?.id {
+    _authRepository?.addListener(_syncWithAuth);
+  }
 
   static const int _maxAutoPages = 20;
 
   final AdminService _service;
   final CatalogRepository _catalogRepository;
+  final AuthRepository? _authRepository;
 
+  int? _lastUserId;
   int _productsVersion = 0;
   int _categoriesVersion = 0;
+  int _unreadNotificationsCount = 0;
 
   int get productsVersion => _productsVersion;
   int get categoriesVersion => _categoriesVersion;
+  int get unreadNotificationsCount => _unreadNotificationsCount;
 
   static String slugify(String input) {
     final normalized = input
@@ -60,13 +69,17 @@ class AdminRepository extends ChangeNotifier {
     var page = 1;
 
     while (current.hasNextPage && page < _maxAutoPages) {
-      final next = await fetchPage(page + 1);
-      if (next.items.isEmpty || next.currentPage <= current.currentPage) {
+      try {
+        final next = await fetchPage(page + 1);
+        if (next.items.isEmpty || next.currentPage <= current.currentPage) {
+          break;
+        }
+        items.addAll(next.items);
+        current = next;
+        page = next.currentPage;
+      } catch (_) {
         break;
       }
-      items.addAll(next.items);
-      current = next;
-      page = next.currentPage;
     }
 
     return PagedResult(items: items, pagination: first.pagination);
@@ -236,10 +249,23 @@ class AdminRepository extends ChangeNotifier {
       isRead: isRead,
       page: page,
     );
-    return PagedResult(
+    final result = PagedResult(
       items: _parseList(response.data, AdminNotification.fromJson),
       pagination: response.pagination,
     );
+    if (response.unreadCount case final count?) {
+      if (_unreadNotificationsCount != count) {
+        _unreadNotificationsCount = count;
+        notifyListeners();
+      }
+    } else if (isRead == false && page == 1) {
+      final count = result.pagination?.total ?? result.items.length;
+      if (_unreadNotificationsCount != count) {
+        _unreadNotificationsCount = count;
+        notifyListeners();
+      }
+    }
+    return result;
   }
 
   Future<PagedResult<ActivityHistory>> fetchHistories({int page = 1}) async {
@@ -284,5 +310,21 @@ class AdminRepository extends ChangeNotifier {
       for (final item in list)
         if (item is Map<String, dynamic>) fromJson(item),
     ];
+  }
+
+  void _syncWithAuth() {
+    final nextUserId = _authRepository?.currentUser?.id;
+    if (nextUserId == _lastUserId) return;
+    _lastUserId = nextUserId;
+    if (_unreadNotificationsCount != 0) {
+      _unreadNotificationsCount = 0;
+      notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    _authRepository?.removeListener(_syncWithAuth);
+    super.dispose();
   }
 }

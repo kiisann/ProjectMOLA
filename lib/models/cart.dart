@@ -8,6 +8,8 @@ class CartProduct {
     this.sku = '',
     this.imageUrl,
     this.isActive = true,
+    this.stock,
+    this.isMissing = false,
   });
 
   factory CartProduct.fromJson(Map<String, dynamic> json) {
@@ -15,6 +17,13 @@ class CartProduct {
     final rawImageUrl = json['image_url'] as String?;
     final cleanImageUrl = rawImageUrl?.trim();
     final cleanImage = rawImage?.trim();
+    final rawStock = json['stock'];
+    final stock = switch (rawStock) {
+      int n => n,
+      num n => n.toInt(),
+      String s => int.tryParse(s.trim()),
+      _ => null,
+    };
 
     return CartProduct(
       id: (json['id'] as num).toInt(),
@@ -26,14 +35,27 @@ class CartProduct {
                 ? ApiConfig.storageUrl(cleanImage)
                 : null),
       isActive: json['is_active'] as bool? ?? true,
+      stock: stock,
     );
   }
+
+  /// Placeholder ketika produk sudah dihapus di server (`product: null`).
+  const CartProduct.missing()
+    : id = 0,
+      name = 'Produk tidak tersedia',
+      sku = '',
+      imageUrl = null,
+      isActive = false,
+      stock = 0,
+      isMissing = true;
 
   final int id;
   final String name;
   final String sku;
   final String? imageUrl;
   final bool isActive;
+  final int? stock;
+  final bool isMissing;
 
   @override
   bool operator ==(Object other) =>
@@ -44,10 +66,13 @@ class CartProduct {
           name == other.name &&
           sku == other.sku &&
           imageUrl == other.imageUrl &&
-          isActive == other.isActive;
+          isActive == other.isActive &&
+          stock == other.stock &&
+          isMissing == other.isMissing;
 
   @override
-  int get hashCode => Object.hash(id, name, sku, imageUrl, isActive);
+  int get hashCode =>
+      Object.hash(id, name, sku, imageUrl, isActive, stock, isMissing);
 }
 
 /// Satu baris item produk di dalam keranjang belanja.
@@ -62,12 +87,17 @@ class CartItem {
 
   factory CartItem.fromJson(Map<String, dynamic> json) {
     final rawProduct = json['product'];
-    if (rawProduct is! Map<String, dynamic>) {
+    final CartProduct product;
+    if (rawProduct == null) {
+      product = const CartProduct.missing();
+    } else if (rawProduct is Map<String, dynamic>) {
+      product = CartProduct.fromJson(rawProduct);
+    } else {
       throw const FormatException('Data produk item keranjang tidak valid.');
     }
     return CartItem(
       id: (json['id'] as num).toInt(),
-      product: CartProduct.fromJson(rawProduct),
+      product: product,
       quantity: (json['quantity'] as num?)?.toInt() ?? 0,
       price: _parseDouble(json['price']),
       subtotal: _parseDouble(json['subtotal']),
@@ -127,6 +157,9 @@ class Cart {
   final int totalItems;
   final double totalPrice;
   final List<CartItem> items;
+
+  /// Banyaknya jenis/baris produk yang dimasukkan ke keranjang.
+  int get productCount => items.length;
 
   bool get isEmpty => items.isEmpty;
   bool get isNotEmpty => items.isNotEmpty;

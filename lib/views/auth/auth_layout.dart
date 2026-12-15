@@ -4,8 +4,6 @@ import '../../core/theme/app_theme.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/brand_backdrop.dart';
 
-/// Kerangka halaman login dan daftar: header gradasi dengan logo, lalu kartu
-/// putih berisi form yang sedikit menimpa header.
 class AuthLayout extends StatelessWidget {
   const AuthLayout({
     super.key,
@@ -29,7 +27,6 @@ class AuthLayout extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    // Layar pendek (HP miring, jendela kecil): header dipadatkan.
     final isCompact = MediaQuery.sizeOf(context).height < 640;
     return Scaffold(
       body: Stack(

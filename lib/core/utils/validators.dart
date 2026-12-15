@@ -1,5 +1,3 @@
-/// Pengecekan input form sebelum dikirim. Aturan lengkapnya tetap diperiksa
-/// server.
 abstract final class Validators {
   static final RegExp _email = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 

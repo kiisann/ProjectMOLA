@@ -11,9 +11,6 @@ import '../services/admin_service.dart';
 import 'auth_repository.dart';
 import 'catalog_repository.dart';
 
-/// Mengelola data untuk fitur admin (CRUD kategori/produk) serta notifikasi
-/// dan riwayat aktivitas per-pengguna. Memberi tahu pendengar saat data
-/// kategori/produk berubah agar tab lain ikut menyegarkan tampilan.
 class AdminRepository extends ChangeNotifier {
   AdminRepository({
     required this._service,

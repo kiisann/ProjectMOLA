@@ -1,4 +1,3 @@
-/// Data riwayat aktivitas dari endpoint `GET /histories`.
 class ActivityHistory {
   const ActivityHistory({
     required this.id,
@@ -73,7 +72,6 @@ class ActivityHistory {
     final mapped = _activityLabels[normalized];
     if (mapped != null) return mapped;
 
-    // Jika format kode snake_case/kebab-case dari server, ubah menjadi Title Case.
     if (!raw.contains(' ') && (raw.contains('_') || raw.contains('-'))) {
       final words = normalized
           .split(RegExp(r'[_-]+'))

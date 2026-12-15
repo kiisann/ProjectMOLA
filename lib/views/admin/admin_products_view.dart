@@ -11,7 +11,6 @@ import '../widgets/message_banner.dart';
 import '../widgets/product_image.dart';
 import 'admin_product_form_view.dart';
 
-/// Halaman pengelolaan produk untuk admin: daftar, cari, tambah, edit, hapus.
 class AdminProductsView extends StatelessWidget {
   const AdminProductsView({super.key, this.pickProductImage});
 

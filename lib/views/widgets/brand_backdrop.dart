@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 
-/// Latar gradasi khas aplikasi dengan lingkaran dekoratif samar. Dipakai di
-/// header halaman login, katalog, dan profil.
 class BrandBackdrop extends StatelessWidget {
   const BrandBackdrop({super.key, this.bottomRadius = 32, this.child});
 

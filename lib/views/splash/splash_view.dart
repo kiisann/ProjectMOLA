@@ -9,8 +9,6 @@ import '../../viewmodels/splash_view_model.dart';
 import '../home/home_view.dart';
 import '../widgets/app_logo.dart';
 
-/// Halaman pertama saat aplikasi dibuka. Memeriksa versi aplikasi dan sesi
-/// login, lalu pindah ke `HomeView`.
 class SplashView extends StatelessWidget {
   const SplashView({super.key});
 
@@ -86,16 +84,12 @@ class _SplashContentState extends State<_SplashContent> {
     return Scaffold(
       backgroundColor: AppColors.surface,
       body: SafeArea(
-        // SizedBox selebar layar supaya Column tidak menempel di kiri:
-        // body Scaffold memberi batas lebar yang longgar.
         child: SizedBox(
           width: double.infinity,
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
               children: [
-                // Logo dan status berada tepat di tengah layar. Bisa digulir
-                // bila layar terlalu pendek, misalnya HP dalam posisi miring.
                 Expanded(
                   child: Center(
                     child: SingleChildScrollView(
@@ -175,7 +169,6 @@ class _Checking extends StatelessWidget {
   }
 }
 
-/// Versi terpasang lebih rendah dari batas minimum.
 class _UpdateRequired extends StatelessWidget {
   const _UpdateRequired({required this.current, required this.minimum});
 
@@ -209,8 +202,6 @@ class _UpdateRequired extends StatelessWidget {
   }
 }
 
-/// Ada token tersimpan tetapi sesi belum bisa diperiksa, misalnya karena
-/// tidak ada internet.
 class _CheckFailed extends StatelessWidget {
   const _CheckFailed({
     required this.message,

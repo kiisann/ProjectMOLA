@@ -1,7 +1,5 @@
 import 'package:dio/dio.dart';
 
-/// Satu-satunya jenis error yang dilempar `ApiClient`, sehingga layar cukup
-/// menampilkan [message].
 class ApiException implements Exception {
   const ApiException(this.message, {this.statusCode, this.errors = const {}});
 
@@ -39,11 +37,8 @@ class ApiException implements Exception {
 
   final String message;
   final int? statusCode;
-
-  /// Error validasi per field (HTTP 422), misalnya `email`.
   final Map<String, List<String>> errors;
 
-  /// Pesan pertama untuk [field], untuk ditampilkan di bawah input form.
   String? errorFor(String field) => errors[field]?.firstOrNull;
 
   static Map<String, List<String>> _parseErrors(Object? raw) {

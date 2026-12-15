@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 
-/// Tampilan saat tidak ada isi: ikon dalam lingkaran, judul, keterangan, dan
-/// tombol aksi opsional.
 class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,

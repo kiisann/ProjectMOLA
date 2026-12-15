@@ -1,8 +1,6 @@
 import '../core/network/api_client.dart';
 import '../core/network/api_response.dart';
 
-/// Pemanggilan endpoint katalog (kategori & produk). Hanya mengirim request;
-/// pengolahan data dilakukan di `CatalogRepository`.
 class CatalogService {
   CatalogService(this._api);
 

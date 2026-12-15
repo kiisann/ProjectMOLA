@@ -1,7 +1,6 @@
 import '../models/app_version.dart';
 import '../services/version_service.dart';
 
-/// Menentukan apakah versi aplikasi yang terpasang masih boleh dipakai.
 class VersionRepository {
   VersionRepository(this._service, {String minimumVersion = ''})
     : _minimumVersion = minimumVersion.trim();

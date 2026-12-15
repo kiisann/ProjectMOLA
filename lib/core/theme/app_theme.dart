@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-/// Palet warna BFF Store.
 abstract final class AppColors {
   static const Color background = Color(0xFFF5F7FB);
   static const Color surface = Color(0xFFFFFFFF);
@@ -23,14 +22,12 @@ abstract final class AppColors {
   static const Color textSecondary = Color(0xFF64748B);
   static const Color textHint = Color(0xFF94A3B8);
 
-  /// Gradasi khas aplikasi untuk header.
   static const LinearGradient brandGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
     colors: [Color(0xFF2563EB), Color(0xFF4F46E5), Color(0xFF7C3AED)],
   );
 
-  /// Bayangan lembut untuk kartu yang "mengambang".
   static const List<BoxShadow> softShadow = [
     BoxShadow(color: Color(0x140F172A), blurRadius: 24, offset: Offset(0, 8)),
   ];

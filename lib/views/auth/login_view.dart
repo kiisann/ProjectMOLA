@@ -17,7 +17,6 @@ class LoginView extends StatelessWidget {
   final bool showBack;
   final String? subtitle;
 
-  /// Membuka halaman login. Mengembalikan `true` bila pengguna berhasil masuk.
   static Future<bool> open(BuildContext context, {String? subtitle}) async {
     final loggedIn = await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => LoginView(subtitle: subtitle)),
@@ -25,8 +24,6 @@ class LoginView extends StatelessWidget {
     return loggedIn ?? false;
   }
 
-  /// Memastikan pengguna sudah login. Bila belum, membuka halaman login dan
-  /// mengembalikan `true` jika pengguna berhasil masuk.
   static Future<bool> ensureLoggedIn(
     BuildContext context, {
     String? subtitle,

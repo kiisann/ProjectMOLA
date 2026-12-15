@@ -1,5 +1,3 @@
-/// Bentuk umum respons sukses dari API:
-/// `{ "success": true, "message": "...", "data": ..., "pagination": {...} }`
 class ApiResponse {
   const ApiResponse({
     this.message,
@@ -28,14 +26,8 @@ class ApiResponse {
   }
 
   final String? message;
-
-  /// Isi `data`: bisa berupa Map, List, atau null, tergantung endpoint.
   final Object? data;
-
-  /// Hanya ada pada endpoint yang berhalaman.
   final Pagination? pagination;
-
-  /// Jumlah notifikasi belum dibaca yang dikirim top-level oleh `GET /notifications`.
   final int? unreadCount;
 }
 

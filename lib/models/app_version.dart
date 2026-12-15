@@ -1,4 +1,3 @@
-/// Nomor versi aplikasi berformat `mayor.minor.patch`, misalnya `1.2.0`.
 class AppVersion implements Comparable<AppVersion> {
   const AppVersion(this.major, [this.minor = 0, this.patch = 0]);
 
@@ -45,17 +44,12 @@ class AppVersion implements Comparable<AppVersion> {
   String toString() => '$major.$minor.$patch';
 }
 
-/// Hasil pemeriksaan versi saat aplikasi dibuka.
 class VersionStatus {
   const VersionStatus({required this.current, this.minimum});
 
-  /// Versi yang terpasang, seperti tertulis di `pubspec.yaml`.
   final String current;
-
-  /// Versi terendah yang diizinkan, atau null bila tidak dibatasi.
   final String? minimum;
 
-  /// False bila versi terpasang lebih rendah dari [minimum].
   bool get isSupported {
     final min = minimum == null ? null : AppVersion.tryParse(minimum!);
     final installed = AppVersion.tryParse(current);

@@ -6,7 +6,6 @@ import '../repositories/admin_repository.dart';
 import '../repositories/catalog_repository.dart';
 import 'base_view_model.dart';
 
-/// Mengelola data ringkasan untuk Dashboard Admin.
 class AdminDashboardViewModel extends BaseViewModel {
   AdminDashboardViewModel(this._repository)
     : _seenProductsVersion = _repository.productsVersion,

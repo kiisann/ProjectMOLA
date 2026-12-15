@@ -3,12 +3,8 @@ import 'package:flutter/material.dart';
 import '../../core/config/app_config.dart';
 import '../../core/theme/app_theme.dart';
 
-/// Logo aplikasi yang dipakai di semua tampilan.
-///
-/// Gambarnya diambil dari `assets/branding/logo.png`. Untuk mengganti logo,
-/// cukup timpa file itu. Logo dengan ukuran atau rasio apa pun dimasukkan ke
-/// kotak [size] x [size] tanpa terpotong atau gepeng. Untuk layar pembuka
-/// Android/iOS, jalankan juga `dart run tool/generate_logo.dart`.
+/// Setelah mengganti `assets/branding/logo.png`, jalankan `dart run tool/generate_logo.dart`
+/// untuk memperbarui ikon/splash native Android & iOS.
 class AppLogo extends StatelessWidget {
   const AppLogo({super.key, this.size = 96});
 
@@ -18,7 +14,6 @@ class AppLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Gambar besar diperkecil saat dibaca supaya hemat memori.
     final pixels = (size * MediaQuery.devicePixelRatioOf(context)).ceil();
     return SizedBox.square(
       dimension: size,
@@ -31,7 +26,6 @@ class AppLogo extends StatelessWidget {
         ),
         fit: BoxFit.contain,
         semanticLabel: 'Logo ${AppConfig.appName}',
-        // Bila file logo hilang atau rusak, tampilan tetap rapi.
         errorBuilder: (_, _, _) => _FallbackLogo(size: size),
       ),
     );

@@ -1,7 +1,6 @@
 import '../core/config/api_config.dart';
 import 'category.dart';
 
-/// Data produk dari Mola Store API.
 class Product {
   const Product({
     required this.id,

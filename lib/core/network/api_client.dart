@@ -5,11 +5,6 @@ import '../storage/token_storage.dart';
 import 'api_exception.dart';
 import 'api_response.dart';
 
-/// Pintu tunggal untuk semua request ke API. Header `api-key` dan token
-/// ditambahkan otomatis.
-///
-/// Untuk upload file, kirim `FormData` sebagai `data`; Dio akan mengatur
-/// `Content-Type` multipart beserta boundary-nya.
 class ApiClient {
   ApiClient({required this._tokenStorage, this.onUnauthorized, Dio? dio})
     : _dio = dio ?? Dio() {
@@ -28,8 +23,6 @@ class ApiClient {
   final Dio _dio;
   final TokenStorage _tokenStorage;
 
-  /// Dipanggil saat server menolak token (kedaluwarsa atau sudah logout),
-  /// misalnya untuk kembali ke halaman login.
   void Function()? onUnauthorized;
 
   Future<ApiResponse> get(String path, {Map<String, dynamic>? query}) =>

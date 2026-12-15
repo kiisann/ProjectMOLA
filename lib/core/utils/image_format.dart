@@ -15,7 +15,6 @@ enum ImageFormat {
   final String extension;
   final String mimeSubtype;
 
-  /// Null bila bukan JPG, PNG, atau WEBP.
   static ImageFormat? detect(Uint8List bytes) {
     bool startsWith(List<int> signature, [int offset = 0]) {
       if (bytes.length < offset + signature.length) return false;

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 
-/// Kotak pesan berwarna lembut, misalnya untuk error dari server.
 class MessageBanner extends StatelessWidget {
   const MessageBanner({super.key, required this.message, this.isError = true});
 

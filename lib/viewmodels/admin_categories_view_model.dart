@@ -4,7 +4,6 @@ import '../repositories/admin_repository.dart';
 import '../repositories/catalog_repository.dart';
 import 'base_view_model.dart';
 
-/// Mengelola daftar kategori admin beserta pagination dan hapus kategori.
 class AdminCategoriesViewModel extends BaseViewModel {
   AdminCategoriesViewModel(this._repository);
 
@@ -62,8 +61,6 @@ class AdminCategoriesViewModel extends BaseViewModel {
   }
 }
 
-/// Mengelola form tambah dan edit kategori agar error validasi tetap
-/// terisolasi.
 class AdminCategoryFormViewModel extends BaseViewModel {
   AdminCategoryFormViewModel(this._repository);
 

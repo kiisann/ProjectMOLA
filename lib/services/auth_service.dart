@@ -1,8 +1,6 @@
 import '../core/network/api_client.dart';
 import '../core/network/api_response.dart';
 
-/// Pemanggilan endpoint autentikasi. Hanya mengirim request; pengolahan data
-/// dilakukan di `AuthRepository`.
 class AuthService {
   AuthService(this._api);
 
@@ -32,6 +30,5 @@ class AuthService {
 
   Future<ApiResponse> logout() => _api.post('/logout');
 
-  /// Data pengguna pemilik token yang sedang dipakai.
   Future<ApiResponse> fetchProfile() => _api.get('/profile');
 }

@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-/// Menampilkan gambar produk dari URL (mendukung format SVG maupun raster).
 class ProductImage extends StatelessWidget {
   const ProductImage({
     super.key,
@@ -68,7 +67,6 @@ class ProductImage extends StatelessWidget {
   }
 
   Widget _placeholder(BuildContext context) {
-    // Transparan supaya menyatu dengan latar wadah gambar.
     return Center(
       child: Icon(
         Icons.image_outlined,

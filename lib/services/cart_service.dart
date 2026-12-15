@@ -1,8 +1,6 @@
 import '../core/network/api_client.dart';
 import '../core/network/api_response.dart';
 
-/// Pemanggilan endpoint keranjang belanja. Hanya mengirim request; pengolahan
-/// data dilakukan di `CartRepository`.
 class CartService {
   CartService(this._api);
 

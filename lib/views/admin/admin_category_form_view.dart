@@ -9,8 +9,6 @@ import '../../viewmodels/admin_categories_view_model.dart';
 import '../widgets/message_banner.dart';
 import '../widgets/submit_button.dart';
 
-/// Form tambah dan ubah kategori untuk admin. Mengembalikan `true` saat
-/// tersimpan.
 class AdminCategoryFormView extends StatelessWidget {
   const AdminCategoryFormView({super.key, this.category});
 

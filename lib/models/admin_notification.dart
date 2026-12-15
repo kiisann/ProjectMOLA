@@ -1,4 +1,3 @@
-/// Data notifikasi dari endpoint `GET /notifications`.
 class AdminNotification {
   const AdminNotification({
     required this.id,

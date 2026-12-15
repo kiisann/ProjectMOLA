@@ -17,7 +17,6 @@ typedef ProductImagePicker = Future<Uint8List?> Function(ImageSource source);
 
 enum _ProductImageAction { camera, gallery, clear }
 
-/// Form tambah dan ubah produk untuk admin. Mengembalikan `true` saat tersimpan.
 class AdminProductFormView extends StatelessWidget {
   const AdminProductFormView({
     super.key,

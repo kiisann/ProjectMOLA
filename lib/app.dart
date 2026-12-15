@@ -32,8 +32,6 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
-      // Objek yang dipakai bersama seluruh aplikasi. Urutannya mengikuti
-      // ketergantungan: core, lalu service, lalu repository.
       providers: [
         Provider<TokenStorage>(create: (_) => tokenStorage ?? TokenStorage()),
         Provider(

@@ -15,7 +15,6 @@ import '../widgets/message_banner.dart';
 import '../widgets/user_avatar.dart';
 import 'admin_product_form_view.dart';
 
-/// Halaman ringkasan untuk role Admin.
 class AdminDashboardView extends StatelessWidget {
   const AdminDashboardView({super.key, required this.onNavigateTab});
 

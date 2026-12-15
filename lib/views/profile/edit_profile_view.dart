@@ -10,7 +10,6 @@ import '../../viewmodels/edit_profile_view_model.dart';
 import '../widgets/message_banner.dart';
 import '../widgets/submit_button.dart';
 
-/// Form ubah profil. Ditutup dengan membawa profil terbaru bila berhasil.
 class EditProfileView extends StatelessWidget {
   const EditProfileView({super.key, required this.initial});
 
@@ -304,7 +303,6 @@ class _EditProfileFormState extends State<_EditProfileForm> {
   }
 }
 
-/// Kartu putih berjudul yang mengelompokkan beberapa isian.
 class _FormSection extends StatelessWidget {
   const _FormSection({
     required this.title,

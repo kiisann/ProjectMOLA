@@ -11,8 +11,6 @@ import '../cart/cart_view.dart';
 import '../catalog/catalog_view.dart';
 import '../profile/profile_view.dart';
 
-/// Halaman utama dengan navigasi sesuai peran: `AdminHomeView` untuk admin,
-/// atau tampilan katalog pelanggan untuk tamu & customer.
 class HomeView extends StatelessWidget {
   const HomeView({super.key});
 

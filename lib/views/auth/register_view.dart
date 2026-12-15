@@ -9,7 +9,6 @@ import '../widgets/password_field.dart';
 import '../widgets/submit_button.dart';
 import 'auth_layout.dart';
 
-/// Ditutup dengan membawa email yang terdaftar bila registrasi berhasil.
 class RegisterView extends StatelessWidget {
   const RegisterView({super.key});
 

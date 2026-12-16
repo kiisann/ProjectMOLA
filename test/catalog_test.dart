@@ -571,4 +571,164 @@ void main() {
     expect(lastSearch.queryParameters.containsKey('min_price'), isFalse);
     expect(lastSearch.queryParameters.containsKey('max_price'), isFalse);
   });
+
+  testWidgets(
+    'filter & urutkan harga berfungsi langsung tanpa kata kunci pencarian',
+    (tester) async {
+      final server = _FakeServer((request) {
+        if (request.path == '/profile') {
+          return (
+            200,
+            {
+              'success': true,
+              'data': {'user': _user},
+            },
+          );
+        }
+        if (request.path == '/categories') {
+          return (
+            200,
+            {
+              'success': true,
+              'data': _categories,
+              'pagination': {
+                'current_page': 1,
+                'per_page': 10,
+                'total': 2,
+                'last_page': 1,
+              },
+            },
+          );
+        }
+        if (request.path == '/products') {
+          final page = request.queryParameters['page'] ?? 1;
+          if (page == 2) {
+            return (
+              200,
+              {
+                'success': true,
+                'data': [
+                  _productJson(
+                    id: 3,
+                    name: 'Kabel USB',
+                    categoryId: 1,
+                    categoryName: 'Elektronik',
+                    price: '50000.00',
+                  ),
+                ],
+                'pagination': {
+                  'current_page': 2,
+                  'per_page': 2,
+                  'total': 3,
+                  'last_page': 2,
+                },
+              },
+            );
+          }
+          return (
+            200,
+            {
+              'success': true,
+              'data': [
+                _productJson(
+                  id: 1,
+                  name: 'Laptop',
+                  categoryId: 1,
+                  categoryName: 'Elektronik',
+                  price: '7500000.00',
+                ),
+                _productJson(
+                  id: 2,
+                  name: 'Mouse',
+                  categoryId: 1,
+                  categoryName: 'Elektronik',
+                  price: '250000.00',
+                ),
+              ],
+              'pagination': {
+                'current_page': 1,
+                'per_page': 2,
+                'total': 3,
+                'last_page': 2,
+              },
+            },
+          );
+        }
+        return (404, {'success': false, 'message': 'Not found'});
+      });
+
+      await tester.pumpWidget(
+        MyApp(
+          tokenStorage: _FakeTokenStorage('14|abc'),
+          dio: Dio()..httpClientAdapter = server,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 1. Buka dialog filter harga tanpa mengetik kata kunci.
+      await tester.tap(find.byTooltip('Filter harga'));
+      await tester.pumpAndSettle();
+      expect(find.text('Filter & Urutkan Harga'), findsOneWidget);
+
+      // 2. Pilih 'Termurah' lalu 'Terapkan' -> semua halaman diambil & diurutkan.
+      await tester.tap(find.byKey(const Key('price_sort_asc')));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Terapkan'));
+      await tester.pumpAndSettle();
+
+      expect(
+        server.requests.where((r) => r.path == '/products/search'),
+        isEmpty,
+      );
+      expect(find.text('Kabel USB'), findsOneWidget);
+      expect(find.text('Mouse'), findsOneWidget);
+      expect(find.text('Laptop'), findsOneWidget);
+
+      bool appearsBefore(String firstLabel, String secondLabel) {
+        final cardA = find.ancestor(
+          of: find.text(firstLabel),
+          matching: find.byType(InkWell),
+        );
+        final cardB = find.ancestor(
+          of: find.text(secondLabel),
+          matching: find.byType(InkWell),
+        );
+        final posA = tester.getTopLeft(cardA);
+        final posB = tester.getTopLeft(cardB);
+        return posA.dy < posB.dy || (posA.dy == posB.dy && posA.dx < posB.dx);
+      }
+
+      expect(appearsBefore('Kabel USB', 'Mouse'), isTrue);
+      expect(appearsBefore('Mouse', 'Laptop'), isTrue);
+
+      // 3. Filter rentang harga + urutkan 'Termahal' tanpa kata kunci.
+      await tester.tap(find.byTooltip('Filter harga'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('price_sort_desc')));
+      await tester.pump();
+      await tester.enterText(
+        find.byKey(const Key('price_filter_min')),
+        '100000',
+      );
+      await tester.enterText(
+        find.byKey(const Key('price_filter_max')),
+        '1000000',
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Terapkan'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Mouse'), findsOneWidget);
+      expect(find.text('Kabel USB'), findsNothing);
+      expect(find.text('Laptop'), findsNothing);
+
+      // 4. Reset filter harga mengembalikan semua produk.
+      await tester.tap(find.byTooltip('Filter harga'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, 'Reset'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Laptop'), findsOneWidget);
+      expect(find.text('Mouse'), findsOneWidget);
+    },
+  );
 }

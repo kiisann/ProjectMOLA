@@ -17,6 +17,12 @@ import '../widgets/product_image.dart';
 import '../widgets/user_avatar.dart';
 import 'product_detail_view.dart';
 
+typedef _PriceFilterResult = ({
+  double? minPrice,
+  double? maxPrice,
+  PriceSortOrder sortOrder,
+});
+
 class CatalogView extends StatelessWidget {
   const CatalogView({super.key, this.onOpenProfile});
 
@@ -78,18 +84,19 @@ class _CatalogBodyState extends State<_CatalogBody> {
 
   Future<void> _openPriceFilter() async {
     final viewModel = context.read<CatalogViewModel>();
-    final result = await showDialog<(double?, double?)>(
+    final result = await showDialog<_PriceFilterResult>(
       context: context,
       builder: (_) => _PriceFilterDialog(
         initialMin: viewModel.minPrice,
         initialMax: viewModel.maxPrice,
+        initialSort: viewModel.sortOrder,
       ),
     );
     if (result == null || !mounted) return;
-    await viewModel.search(
-      _searchController.text,
-      minPrice: result.$1,
-      maxPrice: result.$2,
+    await viewModel.applyPriceFilter(
+      minPrice: result.minPrice,
+      maxPrice: result.maxPrice,
+      sortOrder: result.sortOrder,
     );
   }
 
@@ -105,7 +112,9 @@ class _CatalogBodyState extends State<_CatalogBody> {
       _lastTriggeredLength = 0;
     }
     final hasPriceFilter =
-        viewModel.minPrice != null || viewModel.maxPrice != null;
+        viewModel.minPrice != null ||
+        viewModel.maxPrice != null ||
+        viewModel.sortOrder != PriceSortOrder.none;
     final theme = Theme.of(context);
     final isLoggedIn = context.select<AuthRepository, bool>(
       (auth) => auth.isLoggedIn,
@@ -122,7 +131,6 @@ class _CatalogBodyState extends State<_CatalogBody> {
       imageUrl: isLoggedIn ? avatarUrl : null,
       onTap: widget.onOpenProfile,
     );
-    final canFilter = _searchController.text.trim().isNotEmpty;
     final isCompact = MediaQuery.sizeOf(context).height < 640;
 
     return Column(
@@ -177,13 +185,11 @@ class _CatalogBodyState extends State<_CatalogBody> {
                     Tooltip(
                       message: 'Filter harga',
                       child: Material(
-                        color: canFilter
-                            ? Colors.white
-                            : Colors.white.withValues(alpha: 0.18),
+                        color: Colors.white,
                         borderRadius: BorderRadius.circular(14),
                         child: InkWell(
                           borderRadius: BorderRadius.circular(14),
-                          onTap: canFilter ? _openPriceFilter : null,
+                          onTap: _openPriceFilter,
                           child: SizedBox.square(
                             dimension: 52,
                             child: Badge(
@@ -194,12 +200,10 @@ class _CatalogBodyState extends State<_CatalogBody> {
                                 0.45,
                                 -0.45,
                               ),
-                              child: Center(
+                              child: const Center(
                                 child: Icon(
                                   Icons.tune_rounded,
-                                  color: canFilter
-                                      ? AppColors.primary
-                                      : Colors.white.withValues(alpha: 0.8),
+                                  color: AppColors.primary,
                                 ),
                               ),
                             ),
@@ -689,10 +693,15 @@ class _HeaderAvatar extends StatelessWidget {
 }
 
 class _PriceFilterDialog extends StatefulWidget {
-  const _PriceFilterDialog({this.initialMin, this.initialMax});
+  const _PriceFilterDialog({
+    this.initialMin,
+    this.initialMax,
+    this.initialSort = PriceSortOrder.none,
+  });
 
   final double? initialMin;
   final double? initialMax;
+  final PriceSortOrder initialSort;
 
   @override
   State<_PriceFilterDialog> createState() => _PriceFilterDialogState();
@@ -701,6 +710,7 @@ class _PriceFilterDialog extends StatefulWidget {
 class _PriceFilterDialogState extends State<_PriceFilterDialog> {
   late final TextEditingController _minController;
   late final TextEditingController _maxController;
+  late PriceSortOrder _selectedSort;
   String? _minError;
   String? _maxError;
 
@@ -713,6 +723,7 @@ class _PriceFilterDialogState extends State<_PriceFilterDialog> {
     _maxController = TextEditingController(
       text: widget.initialMax?.round().toString() ?? '',
     );
+    _selectedSort = widget.initialSort;
   }
 
   @override
@@ -752,60 +763,112 @@ class _PriceFilterDialogState extends State<_PriceFilterDialog> {
       return;
     }
 
-    Navigator.of(context).pop((min, max));
+    Navigator.of(context).pop((
+      minPrice: min,
+      maxPrice: max,
+      sortOrder: _selectedSort,
+    ));
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final sortOptions = <(Key, String, PriceSortOrder)>[
+      (const Key('price_sort_none'), 'Default', PriceSortOrder.none),
+      (const Key('price_sort_asc'), 'Termurah', PriceSortOrder.lowestFirst),
+      (const Key('price_sort_desc'), 'Termahal', PriceSortOrder.highestFirst),
+    ];
+
     return AlertDialog(
-      title: const Text('Filter Harga'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 12,
-        children: [
-          TextField(
-            key: const Key('price_filter_min'),
-            controller: _minController,
-            keyboardType: TextInputType.number,
-            onChanged: (_) {
-              if (_minError != null || _maxError != null) {
-                setState(() {
-                  _minError = null;
-                  _maxError = null;
-                });
-              }
-            },
-            decoration: InputDecoration(
-              labelText: 'Harga minimum',
-              prefixText: 'Rp ',
-              errorText: _minError,
-              errorMaxLines: 2,
+      title: const Text('Filter & Urutkan Harga'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 12,
+          children: [
+            Text(
+              'Urutkan Harga',
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: AppColors.textSecondary,
+              ),
             ),
-          ),
-          TextField(
-            key: const Key('price_filter_max'),
-            controller: _maxController,
-            keyboardType: TextInputType.number,
-            onChanged: (_) {
-              if (_minError != null || _maxError != null) {
-                setState(() {
-                  _minError = null;
-                  _maxError = null;
-                });
-              }
-            },
-            decoration: InputDecoration(
-              labelText: 'Harga maksimum',
-              prefixText: 'Rp ',
-              errorText: _maxError,
-              errorMaxLines: 2,
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final (chipKey, label, order) in sortOptions)
+                  ChoiceChip(
+                    key: chipKey,
+                    label: Text(label),
+                    selected: _selectedSort == order,
+                    showCheckmark: false,
+                    onSelected: (_) => setState(() => _selectedSort = order),
+                    side: BorderSide(
+                      color: _selectedSort == order
+                          ? AppColors.primary
+                          : AppColors.border,
+                    ),
+                    labelStyle: TextStyle(
+                      color: _selectedSort == order
+                          ? Colors.white
+                          : AppColors.textPrimary,
+                      fontWeight: _selectedSort == order
+                          ? FontWeight.w700
+                          : FontWeight.w600,
+                      fontSize: 13,
+                    ),
+                  ),
+              ],
             ),
-          ),
-        ],
+            TextField(
+              key: const Key('price_filter_min'),
+              controller: _minController,
+              keyboardType: TextInputType.number,
+              onChanged: (_) {
+                if (_minError != null || _maxError != null) {
+                  setState(() {
+                    _minError = null;
+                    _maxError = null;
+                  });
+                }
+              },
+              decoration: InputDecoration(
+                labelText: 'Harga minimum',
+                prefixText: 'Rp ',
+                errorText: _minError,
+                errorMaxLines: 2,
+              ),
+            ),
+            TextField(
+              key: const Key('price_filter_max'),
+              controller: _maxController,
+              keyboardType: TextInputType.number,
+              onChanged: (_) {
+                if (_minError != null || _maxError != null) {
+                  setState(() {
+                    _minError = null;
+                    _maxError = null;
+                  });
+                }
+              },
+              decoration: InputDecoration(
+                labelText: 'Harga maksimum',
+                prefixText: 'Rp ',
+                errorText: _maxError,
+                errorMaxLines: 2,
+              ),
+            ),
+          ],
+        ),
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.of(context).pop((null, null)),
+          onPressed: () => Navigator.of(context).pop((
+            minPrice: null,
+            maxPrice: null,
+            sortOrder: PriceSortOrder.none,
+          )),
           child: const Text('Reset'),
         ),
         FilledButton(onPressed: _apply, child: const Text('Terapkan')),

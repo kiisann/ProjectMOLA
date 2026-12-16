@@ -4,8 +4,13 @@ import '../models/product.dart';
 import '../repositories/catalog_repository.dart';
 import 'base_view_model.dart';
 
+/// Urutan harga produk di katalog.
+enum PriceSortOrder { none, lowestFirst, highestFirst }
+
 class CatalogViewModel extends BaseViewModel {
   CatalogViewModel(this._repository);
+
+  static const int _maxClientFilterPages = 10;
 
   final CatalogRepository _repository;
 
@@ -15,6 +20,7 @@ class CatalogViewModel extends BaseViewModel {
   String _keyword = '';
   double? _minPrice;
   double? _maxPrice;
+  PriceSortOrder _sortOrder = PriceSortOrder.none;
   int _currentPage = 1;
   bool _hasNextPage = false;
   bool _isLoadingMore = false;
@@ -26,6 +32,7 @@ class CatalogViewModel extends BaseViewModel {
   String get keyword => _keyword;
   double? get minPrice => _minPrice;
   double? get maxPrice => _maxPrice;
+  PriceSortOrder get sortOrder => _sortOrder;
   bool get hasNextPage => _hasNextPage;
   bool get isLoadingMore => _isLoadingMore;
   String? get loadMoreError => _loadMoreError;
@@ -33,19 +40,21 @@ class CatalogViewModel extends BaseViewModel {
       _selectedCategoryId != null ||
       _keyword.isNotEmpty ||
       _minPrice != null ||
-      _maxPrice != null;
+      _maxPrice != null ||
+      _sortOrder != PriceSortOrder.none;
+
+  bool get _needsClientPriceTransform =>
+      _sortOrder != PriceSortOrder.none ||
+      (_keyword.isEmpty && (_minPrice != null || _maxPrice != null));
 
   Future<void> init() async {
     await runTask(() async {
       final results = await Future.wait([
         _repository.fetchCategories(),
-        _fetchPage(1),
+        _loadProductsFromFirstPage(),
       ]);
       final categoryResult = results[0] as PagedResult<Category>;
-      final productResult = results[1] as PagedResult<Product>;
-
       _categories = categoryResult.items.where((c) => c.isActive).toList();
-      _applyFirstPage(productResult);
     });
   }
 
@@ -54,8 +63,7 @@ class CatalogViewModel extends BaseViewModel {
       final categoryResult = await _repository.fetchCategories();
       _categories = categoryResult.items.where((c) => c.isActive).toList();
     }
-    final productResult = await _fetchPage(1);
-    _applyFirstPage(productResult);
+    await _loadProductsFromFirstPage();
   });
 
   Future<void> selectCategory(int? categoryId) {
@@ -64,15 +72,33 @@ class CatalogViewModel extends BaseViewModel {
     return _reloadFirstPage();
   }
 
-  Future<void> search(String keyword, {double? minPrice, double? maxPrice}) {
+  Future<void> search(
+    String keyword, {
+    double? minPrice,
+    double? maxPrice,
+    PriceSortOrder? sortOrder,
+  }) {
     _keyword = keyword.trim();
     if (_keyword.isEmpty) {
       _minPrice = null;
       _maxPrice = null;
+      _sortOrder = PriceSortOrder.none;
     } else {
       _minPrice = minPrice;
       _maxPrice = maxPrice;
+      if (sortOrder != null) _sortOrder = sortOrder;
     }
+    return _reloadFirstPage();
+  }
+
+  Future<void> applyPriceFilter({
+    double? minPrice,
+    double? maxPrice,
+    PriceSortOrder sortOrder = PriceSortOrder.none,
+  }) {
+    _minPrice = minPrice;
+    _maxPrice = maxPrice;
+    _sortOrder = sortOrder;
     return _reloadFirstPage();
   }
 
@@ -81,6 +107,7 @@ class CatalogViewModel extends BaseViewModel {
     _keyword = '';
     _minPrice = null;
     _maxPrice = null;
+    _sortOrder = PriceSortOrder.none;
     return _reloadFirstPage();
   }
 
@@ -105,10 +132,51 @@ class CatalogViewModel extends BaseViewModel {
     }
   }
 
-  Future<void> _reloadFirstPage() => runTask(() async {
-    final result = await _fetchPage(1);
-    _applyFirstPage(result);
-  });
+  Future<void> _reloadFirstPage() => runTask(_loadProductsFromFirstPage);
+
+  Future<void> _loadProductsFromFirstPage() async {
+    if (!_needsClientPriceTransform) {
+      final result = await _fetchPage(1);
+      _applyFirstPage(result);
+      return;
+    }
+
+    final first = await _fetchPage(1);
+    final allItems = <Product>[...first.items];
+    final lastPage = first.pagination?.lastPage ?? 1;
+    final targetLastPage = lastPage > _maxClientFilterPages
+        ? _maxClientFilterPages
+        : lastPage;
+
+    if (targetLastPage > 1) {
+      final rest = await Future.wait([
+        for (var p = 2; p <= targetLastPage; p++) _fetchPage(p),
+      ]);
+      for (final pageResult in rest) {
+        allItems.addAll(pageResult.items);
+      }
+    }
+
+    final filtered = allItems.where((product) {
+      if (_minPrice != null && product.price < _minPrice!) return false;
+      if (_maxPrice != null && product.price > _maxPrice!) return false;
+      return true;
+    }).toList();
+
+    switch (_sortOrder) {
+      case PriceSortOrder.lowestFirst:
+        filtered.sort((a, b) => a.price.compareTo(b.price));
+      case PriceSortOrder.highestFirst:
+        filtered.sort((a, b) => b.price.compareTo(a.price));
+      case PriceSortOrder.none:
+        break;
+    }
+
+    _products = filtered;
+    _currentPage = targetLastPage;
+    _hasNextPage = lastPage > targetLastPage;
+    _loadMoreError = null;
+  }
 
   Future<PagedResult<Product>> _fetchPage(int page) {
     if (_keyword.isNotEmpty) {

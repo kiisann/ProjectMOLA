@@ -1188,7 +1188,7 @@ void main() {
   );
 
   testWidgets(
-    'tamu maupun pelanggan (role customer) tidak melihat tab Aktivitas',
+    'tamu tidak melihat tab Aktivitas, sedangkan pelanggan yang login melihat notifikasi, badge unread_count, dan riwayat',
     (tester) async {
       final customerUser = {
         'id': 10,
@@ -1265,10 +1265,77 @@ void main() {
             },
           );
         }
+        if (request.path == '/notifications') {
+          return (
+            200,
+            {
+              'success': true,
+              'message': 'Daftar notifikasi berhasil diambil.',
+              'unread_count': 1,
+              'data': [
+                {
+                  'id': 19,
+                  'title': 'Selamat datang!',
+                  'message': 'Terima kasih telah bergabung di Toko Demo.',
+                  'type': 'general',
+                  'is_read': true,
+                  'created_at': '2026-11-23T16:11:39.000000Z',
+                },
+                {
+                  'id': 20,
+                  'title': 'Promo spesial untuk Anda',
+                  'message': 'Dapatkan penawaran menarik untuk produk pilihan.',
+                  'type': 'promotion',
+                  'is_read': false,
+                  'created_at': '2026-11-22T16:11:39.000000Z',
+                },
+              ],
+              'pagination': {
+                'current_page': 1,
+                'per_page': 10,
+                'total': 2,
+                'last_page': 1,
+              },
+            },
+          );
+        }
+        if (request.path == '/histories') {
+          return (
+            200,
+            {
+              'success': true,
+              'message': 'Riwayat aktivitas berhasil diambil.',
+              'data': [
+                {
+                  'id': 19,
+                  'activity': 'cart_item_added',
+                  'description': 'Menambahkan produk ke keranjang.',
+                  'metadata': {'source': 'seeder', 'sequence': 1},
+                  'receipt': null,
+                  'created_at': '2026-11-22T22:11:39.000000Z',
+                },
+                {
+                  'id': 20,
+                  'activity': 'checkout_completed',
+                  'description': 'Menyelesaikan proses checkout.',
+                  'metadata': {'source': 'seeder', 'sequence': 3},
+                  'receipt': null,
+                  'created_at': '2026-11-22T20:11:39.000000Z',
+                },
+              ],
+              'pagination': {
+                'current_page': 1,
+                'per_page': 10,
+                'total': 2,
+                'last_page': 1,
+              },
+            },
+          );
+        }
         return (404, {'success': false, 'message': 'Not found'});
       });
 
-      // 1. Tamu tidak melihat menu Aktivitas.
+      // 1. Tamu tidak melihat menu Aktivitas dan tidak memanggil API notifikasi/riwayat.
       await tester.pumpWidget(
         MyApp(
           tokenStorage: FakeTokenStorage(),
@@ -1283,8 +1350,14 @@ void main() {
         ),
         findsNothing,
       );
+      expect(
+        server.requests.where(
+          (r) => r.path == '/notifications' || r.path == '/histories',
+        ),
+        isEmpty,
+      );
 
-      // 2. Customer login dari tab Profil -> menu Aktivitas tetap tidak muncul.
+      // 2. Customer login dari tab Profil -> menu Aktivitas muncul dengan badge unread_count, notifikasi, dan riwayat.
       await _tapNavTab(tester, 'Profil');
       await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
       await tester.pumpAndSettle();
@@ -1304,14 +1377,26 @@ void main() {
           of: find.byType(NavigationBar),
           matching: find.text('Aktivitas'),
         ),
-        findsNothing,
+        findsOneWidget,
       );
       expect(
-        server.requests.where(
-          (r) => r.path == '/notifications' || r.path == '/histories',
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('1'),
         ),
-        isEmpty,
+        findsOneWidget,
       );
+
+      await _tapNavTab(tester, 'Aktivitas');
+      expect(find.text('Selamat datang!'), findsOneWidget);
+      expect(find.text('Promo spesial untuk Anda'), findsOneWidget);
+      expect(find.text('Umum'), findsOneWidget);
+      expect(find.text('Promo'), findsOneWidget);
+
+      await tester.tap(find.text('Riwayat'));
+      await tester.pumpAndSettle();
+      expect(find.text('Produk Ditambahkan ke Keranjang'), findsOneWidget);
+      expect(find.text('Checkout Selesai'), findsOneWidget);
     },
   );
 }

@@ -43,9 +43,11 @@ class CatalogViewModel extends BaseViewModel {
       _maxPrice != null ||
       _sortOrder != PriceSortOrder.none;
 
-  bool get _needsClientPriceTransform =>
+  bool get _needsClientTransform =>
+      _keyword.isNotEmpty ||
       _sortOrder != PriceSortOrder.none ||
-      (_keyword.isEmpty && (_minPrice != null || _maxPrice != null));
+      _minPrice != null ||
+      _maxPrice != null;
 
   Future<void> init() async {
     await runTask(() async {
@@ -119,7 +121,10 @@ class CatalogViewModel extends BaseViewModel {
 
     try {
       final result = await _fetchPage(_currentPage + 1);
-      _products = [..._products, ...result.items];
+      final incoming = _needsClientTransform
+          ? _filterProducts(result.items)
+          : result.items;
+      _products = [..._products, ...incoming];
       _currentPage = result.currentPage;
       _hasNextPage = result.hasNextPage;
     } on ApiException catch (error) {
@@ -135,7 +140,7 @@ class CatalogViewModel extends BaseViewModel {
   Future<void> _reloadFirstPage() => runTask(_loadProductsFromFirstPage);
 
   Future<void> _loadProductsFromFirstPage() async {
-    if (!_needsClientPriceTransform) {
+    if (!_needsClientTransform) {
       final result = await _fetchPage(1);
       _applyFirstPage(result);
       return;
@@ -157,11 +162,7 @@ class CatalogViewModel extends BaseViewModel {
       }
     }
 
-    final filtered = allItems.where((product) {
-      if (_minPrice != null && product.price < _minPrice!) return false;
-      if (_maxPrice != null && product.price > _maxPrice!) return false;
-      return true;
-    }).toList();
+    final filtered = _filterProducts(allItems);
 
     switch (_sortOrder) {
       case PriceSortOrder.lowestFirst:
@@ -176,6 +177,19 @@ class CatalogViewModel extends BaseViewModel {
     _currentPage = targetLastPage;
     _hasNextPage = lastPage > targetLastPage;
     _loadMoreError = null;
+  }
+
+  List<Product> _filterProducts(Iterable<Product> items) {
+    final normalizedKeyword = _keyword.toLowerCase();
+    return items.where((product) {
+      if (normalizedKeyword.isNotEmpty &&
+          !product.name.toLowerCase().contains(normalizedKeyword)) {
+        return false;
+      }
+      if (_minPrice != null && product.price < _minPrice!) return false;
+      if (_maxPrice != null && product.price > _maxPrice!) return false;
+      return true;
+    }).toList();
   }
 
   Future<PagedResult<Product>> _fetchPage(int page) {

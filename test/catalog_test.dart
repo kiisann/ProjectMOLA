@@ -731,4 +731,122 @@ void main() {
       expect(find.text('Mouse'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'pencarian katalog hanya menyaring berdasarkan nama produk dan mengabaikan deskripsi atau SKU',
+    (tester) async {
+      final productA = {
+        ..._productJson(
+          id: 10,
+          name: 'Meja Kerja Minimalis',
+          categoryId: 1,
+          categoryName: 'Elektronik',
+          price: '950000.00',
+        ),
+        'sku': 'SKU-GAMING-01',
+        'description': 'Cocok untuk setup gaming',
+      };
+      final productB = {
+        ..._productJson(
+          id: 11,
+          name: 'Headset Gaming RGB',
+          categoryId: 1,
+          categoryName: 'Elektronik',
+          price: '350000.00',
+        ),
+        'sku': 'SKU-0099',
+        'description': 'Suara jernih',
+      };
+
+      final server = _FakeServer((request) {
+        if (request.path == '/profile') {
+          return (
+            200,
+            {
+              'success': true,
+              'data': {'user': _user},
+            },
+          );
+        }
+        if (request.path == '/categories') {
+          return (
+            200,
+            {
+              'success': true,
+              'data': _categories,
+              'pagination': {
+                'current_page': 1,
+                'per_page': 10,
+                'total': 2,
+                'last_page': 1,
+              },
+            },
+          );
+        }
+        if (request.path == '/products') {
+          return (
+            200,
+            {
+              'success': true,
+              'data': [productA, productB],
+              'pagination': {
+                'current_page': 1,
+                'per_page': 10,
+                'total': 2,
+                'last_page': 1,
+              },
+            },
+          );
+        }
+        if (request.path == '/products/search') {
+          final kw = request.queryParameters['keyword'];
+          final data = kw == 'SKU-0099' ? [productB] : [productA, productB];
+          return (
+            200,
+            {
+              'success': true,
+              'data': data,
+              'pagination': {
+                'current_page': 1,
+                'per_page': 10,
+                'total': data.length,
+                'last_page': 1,
+              },
+            },
+          );
+        }
+        return (404, {'success': false, 'message': 'Not found'});
+      });
+
+      await tester.pumpWidget(
+        MyApp(
+          tokenStorage: _FakeTokenStorage('14|abc'),
+          dio: Dio()..httpClientAdapter = server,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Cari 'gaming': hanya Headset Gaming RGB yang cocok di nama produk.
+      await tester.enterText(
+        find.byKey(const Key('catalog_search')),
+        'gaming',
+      );
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Headset Gaming RGB'), findsOneWidget);
+      expect(find.text('Meja Kerja Minimalis'), findsNothing);
+
+      // Cari berdasarkan SKU 'SKU-0099': harus diabaikan karena tidak cocok nama.
+      await tester.enterText(
+        find.byKey(const Key('catalog_search')),
+        'SKU-0099',
+      );
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Produk tidak ditemukan.'), findsOneWidget);
+      expect(find.text('Headset Gaming RGB'), findsNothing);
+    },
+  );
 }

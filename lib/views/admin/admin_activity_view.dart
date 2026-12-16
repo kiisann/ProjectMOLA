@@ -8,7 +8,6 @@ import '../../models/admin_notification.dart';
 import '../../repositories/admin_repository.dart';
 import '../../repositories/auth_repository.dart';
 import '../../viewmodels/admin_activity_view_model.dart';
-import '../auth/login_view.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/message_banner.dart';
 
@@ -21,40 +20,13 @@ class AdminActivityView extends StatelessWidget {
       (auth) => auth.currentUser?.id,
     );
     if (userId == null) {
-      return const _GuestActivityView();
+      return const SizedBox.shrink();
     }
     return ChangeNotifierProvider(
       key: ValueKey(userId),
       create: (context) =>
           AdminActivityViewModel(context.read<AdminRepository>())..init(),
       child: const _AdminActivityBody(),
-    );
-  }
-}
-
-class _GuestActivityView extends StatelessWidget {
-  const _GuestActivityView();
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Aktivitas')),
-      body: EmptyState(
-        icon: Icons.notifications_none_rounded,
-        title: 'Masuk untuk lihat aktivitas',
-        message:
-            'Silakan masuk ke akunmu untuk melihat notifikasi promo, '
-            'informasi pesanan, dan riwayat aktivitas.',
-        action: FilledButton.icon(
-          onPressed: () => LoginView.open(
-            context,
-            subtitle:
-                'Masuk dulu untuk melihat notifikasi dan riwayat aktivitasmu.',
-          ),
-          icon: const Icon(Icons.login_rounded),
-          label: const Text('Masuk'),
-        ),
-      ),
     );
   }
 }

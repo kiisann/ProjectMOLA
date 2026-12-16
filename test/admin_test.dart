@@ -1328,7 +1328,7 @@ void main() {
         return (404, {'success': false, 'message': 'Not found'});
       });
 
-      // 1. Tamu melihat ajakan login di tab Aktivitas tanpa memanggil API.
+      // 1. Tamu tidak melihat menu Aktivitas dan tidak memanggil API notifikasi.
       await tester.pumpWidget(
         MyApp(
           tokenStorage: FakeTokenStorage(),
@@ -1336,14 +1336,20 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await _tapNavTab(tester, 'Aktivitas');
-      expect(find.text('Masuk untuk lihat aktivitas'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Aktivitas'),
+        ),
+        findsNothing,
+      );
       expect(
         server.requests.where((r) => r.path == '/notifications'),
         isEmpty,
       );
 
-      // 2. Customer login dari tab Aktivitas -> melihat notifikasi, badge unread_count, dan riwayat.
+      // 2. Customer login dari tab Profil -> menu Aktivitas muncul bersama badge unread_count, notifikasi, dan riwayat.
+      await _tapNavTab(tester, 'Profil');
       await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
       await tester.pumpAndSettle();
       await tester.enterText(
@@ -1357,7 +1363,14 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
       await tester.pumpAndSettle();
 
-      // Badge unread_count=1 dari top-level response muncul di NavigationBar.
+      // Menu Aktivitas dan badge unread_count=1 kini muncul di NavigationBar.
+      expect(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Aktivitas'),
+        ),
+        findsOneWidget,
+      );
       expect(
         find.descendant(
           of: find.byType(NavigationBar),
@@ -1366,6 +1379,7 @@ void main() {
         findsOneWidget,
       );
 
+      await _tapNavTab(tester, 'Aktivitas');
       expect(find.text('Selamat datang!'), findsOneWidget);
       expect(find.text('Promo spesial untuk Anda'), findsOneWidget);
       expect(find.text('Umum'), findsOneWidget);

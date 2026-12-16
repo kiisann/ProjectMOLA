@@ -291,9 +291,6 @@ class _ProfileContent extends StatelessWidget {
               onEdit: viewModel.hasLoaded && !viewModel.isLoading
                   ? () => _openEdit(context)
                   : null,
-              onLogout: viewModel.isLoading
-                  ? null
-                  : () => _confirmLogout(context),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
@@ -371,6 +368,28 @@ class _ProfileContent extends StatelessWidget {
                       label: const Text('Edit Profil'),
                     ),
                   ],
+                  if (viewModel.hasLoaded || !viewModel.isLoading)
+                    OutlinedButton.icon(
+                      key: const Key('profile_logout_button'),
+                      onPressed: viewModel.isLoading
+                          ? null
+                          : () => _confirmLogout(context),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(54),
+                        foregroundColor: AppColors.danger,
+                        backgroundColor: AppColors.dangerSoft,
+                        side: BorderSide(
+                          color: AppColors.danger.withValues(alpha: 0.3),
+                        ),
+                        textStyle: const TextStyle(
+                          fontFamily: AppTheme.fontFamily,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15,
+                        ),
+                      ),
+                      icon: const Icon(Icons.logout_rounded),
+                      label: const Text('Logout'),
+                    ),
                 ],
               ),
             ),
@@ -390,7 +409,6 @@ class _Header extends StatelessWidget {
     required this.isAvatarBusy,
     required this.onChangeAvatar,
     required this.onEdit,
-    required this.onLogout,
   });
 
   final String name;
@@ -400,7 +418,6 @@ class _Header extends StatelessWidget {
   final bool isAvatarBusy;
   final VoidCallback? onChangeAvatar;
   final VoidCallback? onEdit;
-  final VoidCallback? onLogout;
 
   @override
   Widget build(BuildContext context) {
@@ -431,12 +448,6 @@ class _Header extends StatelessWidget {
                   color: Colors.white,
                   icon: const Icon(Icons.edit_outlined),
                   onPressed: onEdit,
-                ),
-                IconButton(
-                  tooltip: 'Logout',
-                  color: Colors.white,
-                  icon: const Icon(Icons.logout_rounded),
-                  onPressed: onLogout,
                 ),
               ],
             ),

@@ -398,7 +398,14 @@ void main() {
     expect(find.byKey(const Key('profile_admin_badge')), findsOneWidget);
     expect(find.text('Administrator'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Logout'));
+    final logoutButton = find.byKey(const Key('profile_logout_button'));
+    await tester.scrollUntilVisible(
+      logoutButton,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(logoutButton);
     await tester.pumpAndSettle();
     expect(find.text('Keluar dari akun?'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Keluar'));
@@ -1181,7 +1188,7 @@ void main() {
   );
 
   testWidgets(
-    'pelanggan melihat tab Aktivitas dengan notifikasi Promo/Umum, badge unread_count, dan riwayat dari field activity',
+    'tamu maupun pelanggan (role customer) tidak melihat tab Aktivitas',
     (tester) async {
       final customerUser = {
         'id': 10,
@@ -1258,77 +1265,10 @@ void main() {
             },
           );
         }
-        if (request.path == '/notifications') {
-          return (
-            200,
-            {
-              'success': true,
-              'message': 'Daftar notifikasi berhasil diambil.',
-              'unread_count': 1,
-              'data': [
-                {
-                  'id': 19,
-                  'title': 'Selamat datang!',
-                  'message': 'Terima kasih telah bergabung di Toko Demo.',
-                  'type': 'general',
-                  'is_read': true,
-                  'created_at': '2026-11-23T16:11:39.000000Z',
-                },
-                {
-                  'id': 20,
-                  'title': 'Promo spesial untuk Anda',
-                  'message': 'Dapatkan penawaran menarik untuk produk pilihan.',
-                  'type': 'promotion',
-                  'is_read': false,
-                  'created_at': '2026-11-22T16:11:39.000000Z',
-                },
-              ],
-              'pagination': {
-                'current_page': 1,
-                'per_page': 10,
-                'total': 2,
-                'last_page': 1,
-              },
-            },
-          );
-        }
-        if (request.path == '/histories') {
-          return (
-            200,
-            {
-              'success': true,
-              'message': 'Riwayat aktivitas berhasil diambil.',
-              'data': [
-                {
-                  'id': 19,
-                  'activity': 'cart_item_added',
-                  'description': 'Menambahkan produk ke keranjang.',
-                  'metadata': {'source': 'seeder', 'sequence': 1},
-                  'receipt': null,
-                  'created_at': '2026-11-22T22:11:39.000000Z',
-                },
-                {
-                  'id': 20,
-                  'activity': 'checkout_completed',
-                  'description': 'Menyelesaikan proses checkout.',
-                  'metadata': {'source': 'seeder', 'sequence': 3},
-                  'receipt': null,
-                  'created_at': '2026-11-22T20:11:39.000000Z',
-                },
-              ],
-              'pagination': {
-                'current_page': 1,
-                'per_page': 10,
-                'total': 2,
-                'last_page': 1,
-              },
-            },
-          );
-        }
         return (404, {'success': false, 'message': 'Not found'});
       });
 
-      // 1. Tamu tidak melihat menu Aktivitas dan tidak memanggil API notifikasi.
+      // 1. Tamu tidak melihat menu Aktivitas.
       await tester.pumpWidget(
         MyApp(
           tokenStorage: FakeTokenStorage(),
@@ -1343,12 +1283,8 @@ void main() {
         ),
         findsNothing,
       );
-      expect(
-        server.requests.where((r) => r.path == '/notifications'),
-        isEmpty,
-      );
 
-      // 2. Customer login dari tab Profil -> menu Aktivitas muncul bersama badge unread_count, notifikasi, dan riwayat.
+      // 2. Customer login dari tab Profil -> menu Aktivitas tetap tidak muncul.
       await _tapNavTab(tester, 'Profil');
       await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
       await tester.pumpAndSettle();
@@ -1363,32 +1299,19 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
       await tester.pumpAndSettle();
 
-      // Menu Aktivitas dan badge unread_count=1 kini muncul di NavigationBar.
       expect(
         find.descendant(
           of: find.byType(NavigationBar),
           matching: find.text('Aktivitas'),
         ),
-        findsOneWidget,
+        findsNothing,
       );
       expect(
-        find.descendant(
-          of: find.byType(NavigationBar),
-          matching: find.text('1'),
+        server.requests.where(
+          (r) => r.path == '/notifications' || r.path == '/histories',
         ),
-        findsOneWidget,
+        isEmpty,
       );
-
-      await _tapNavTab(tester, 'Aktivitas');
-      expect(find.text('Selamat datang!'), findsOneWidget);
-      expect(find.text('Promo spesial untuk Anda'), findsOneWidget);
-      expect(find.text('Umum'), findsOneWidget);
-      expect(find.text('Promo'), findsOneWidget);
-
-      await tester.tap(find.text('Riwayat'));
-      await tester.pumpAndSettle();
-      expect(find.text('Produk Ditambahkan ke Keranjang'), findsOneWidget);
-      expect(find.text('Checkout Selesai'), findsOneWidget);
     },
   );
 }
